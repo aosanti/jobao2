@@ -1,0 +1,21 @@
+services:
+  server:
+    build: ./server
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./server/data.json:/app/data.json
+      - ./server/uploads:/app/uploads
+    restart: always
+
+  client:
+    build: ./client
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./client/cert.pem:/etc/nginx/certs/cert.pem:ro
+      - ./client/key.pem:/etc/nginx/certs/key.pem:ro
+    depends_on:
+      - server
+    restart: always

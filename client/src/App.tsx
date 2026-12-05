@@ -1,0 +1,804 @@
+import React, { useState, useEffect, createContext, useContext } from 'react';
+import { 
+  BrowserRouter as Router, 
+  Routes, 
+  Route, 
+  Navigate, 
+  useNavigate 
+} from 'react-router-dom';
+import axios from 'axios';
+import { 
+  FileText, 
+  Upload, 
+  Download, 
+  Trash2, 
+  UserPlus, 
+  LogOut, 
+  User, 
+  Lock, 
+  Search,
+  Users,
+  Eye,
+  Settings,
+  Shield,
+  Edit2,
+  Check,
+  X,
+  File as FileIcon
+} from 'lucide-react';
+import './App.css';
+
+const API_URL = '/api';
+
+// --- Auth Context ---
+const AuthContext = createContext<any>(null);
+
+const AuthProvider = ({ children }: { children: React.ReactNode }) => {
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const savedUser = localStorage.getItem('sftp_user');
+    const token = localStorage.getItem('sftp_token');
+    if (savedUser && token) {
+      setUser(JSON.parse(savedUser));
+    }
+    setLoading(false);
+  }, []);
+
+  const login = async (username, password) => {
+    try {
+      const res = await axios.post(`${API_URL}/login`, { username, password });
+      if (res.data.success) {
+        localStorage.setItem('sftp_token', res.data.token);
+        localStorage.setItem('sftp_user', JSON.stringify(res.data.user));
+        setUser(res.data.user);
+        return { success: true };
+      }
+    } catch (error: any) {
+      return { success: false, message: error.response?.data?.message || 'Login failed' };
+    }
+  };
+
+  const logout = () => {
+    localStorage.removeItem('sftp_token');
+    localStorage.removeItem('sftp_user');
+    setUser(null);
+  };
+
+  return (
+    <AuthContext.Provider value={{ user, login, logout, loading }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+const useAuth = () => useContext(AuthContext);
+
+// --- Protected Route ---
+const ProtectedRoute = ({ children, adminOnly = false }: { children: React.ReactNode, adminOnly?: boolean }) => {
+  const { user, loading } = useAuth();
+  if (loading) return <div>Loading...</div>;
+  if (!user) return <Navigate to="/login" />;
+  if (adminOnly && user.role !== 'admin') return <Navigate to="/" />;
+  return <>{children}</>;
+};
+
+// --- Components ---
+
+const Login = () => {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const result = await login(username, password);
+    if (result.success) {
+      navigate('/');
+    } else {
+      setError(result.message);
+    }
+  };
+
+  return (
+    <div className="login-container">
+      <form className="login-form" onSubmit={handleSubmit}>
+        <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
+          <div style={{ background: '#eff6ff', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
+            <Shield size={32} color="#2563eb" />
+          </div>
+          <h1>SFTP Web Manager</h1>
+          <p style={{ color: '#64748b', fontSize: '0.9rem' }}>ระบบจัดการเอกสารภายใน</p>
+        </div>
+        
+        {error && <div className="error-message">{error}</div>}
+        
+        <div className="input-group">
+          <User size={20} />
+          <input 
+            type="text" 
+            placeholder="Username" 
+            value={username} 
+            onChange={(e) => setUsername(e.target.value)} 
+            required 
+          />
+        </div>
+        
+        <div className="input-group">
+          <Lock size={20} />
+          <input 
+            type="password" 
+            placeholder="Password" 
+            value={password} 
+            onChange={(e) => setPassword(e.target.value)} 
+            required 
+          />
+        </div>
+        
+        <button type="submit">เข้าสู่ระบบ</button>
+      </form>
+    </div>
+  );
+};
+
+const Dashboard = () => {
+  const { user, logout } = useAuth();
+  const [files, setFiles] = useState<any[]>([]);
+  const [users, setUsers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [newUsername, setNewUsername] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState('user');
+  const [newCanUpload, setNewCanUpload] = useState(true);
+
+  // New state for password change
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [passwordChangeCurrent, setPasswordChangeCurrent] = useState('');
+  const [passwordChangeNew, setPasswordChangeNew] = useState('');
+  const [passwordChangeConfirm, setPasswordChangeConfirm] = useState('');
+
+  // New state for Admin Reset Password
+  const [showAdminResetModal, setShowAdminResetModal] = useState(false);
+  const [resetTargetUser, setResetTargetUser] = useState<any>(null);
+  const [adminNewPassword, setAdminNewPassword] = useState('');
+
+  // New state for managing file
+  const [editingFile, setEditingFile] = useState<any>(null);
+  const [editName, setEditName] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editPermissions, setEditPermissions] = useState<string[]>([]);
+
+  const fetchFiles = async () => {
+    try {
+      const token = localStorage.getItem('sftp_token');
+      const res = await axios.get(`${API_URL}/files`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setFiles(res.data);
+    } catch (error) {
+      console.error('Fetch files failed', error);
+    }
+  };
+
+  const fetchUsers = async () => {
+    if (user.role !== 'admin') return;
+    try {
+      const token = localStorage.getItem('sftp_token');
+      const res = await axios.get(`${API_URL}/users`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setUsers(res.data);
+    } catch (error) {
+      console.error('Fetch users failed', error);
+    }
+  };
+
+  useEffect(() => {
+    Promise.all([fetchFiles(), fetchUsers()]).finally(() => setLoading(false));
+  }, [user]);
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordChangeNew !== passwordChangeConfirm) {
+      alert('New passwords do not match');
+      return;
+    }
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.post(`${API_URL}/change-password`, {
+        currentPassword: passwordChangeCurrent,
+        newPassword: passwordChangeNew
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      alert('Password updated successfully');
+      setShowPasswordModal(false);
+      setPasswordChangeCurrent('');
+      setPasswordChangeNew('');
+      setPasswordChangeConfirm('');
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Password change failed');
+    }
+  };
+
+  const handleUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedFile) return;
+    setUploading(true);
+    
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+    formData.append('allowedUsers', JSON.stringify(allowedUsers));
+    
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.post(`${API_URL}/upload`, formData, {
+        headers: { 
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'multipart/form-data'
+        }
+      });
+      setSelectedFile(null);
+      setAllowedUsers([]);
+      fetchFiles();
+      alert('Upload Success!');
+    } catch (error) {
+      alert('Upload failed');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleDownload = async (id, name) => {
+    try {
+      const token = localStorage.getItem('sftp_token');
+      const res = await axios.get(`${API_URL}/download/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+        responseType: 'blob'
+      });
+      const url = window.URL.createObjectURL(new Blob([res.data]));
+      const link = document.createElement('a');
+      link.href = url;
+      link.setAttribute('download', name);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    } catch (error) {
+      alert('Download failed');
+    }
+  };
+
+  const handleDeleteFile = async (id) => {
+    if (!confirm('Are you sure you want to delete this file?')) return;
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.delete(`${API_URL}/files/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchFiles();
+    } catch (error) {
+      alert('Delete failed');
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.post(`${API_URL}/users`, {
+        username: newUsername,
+        password: newPassword,
+        role: newRole,
+        canUpload: newCanUpload
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      setNewUsername('');
+      setNewPassword('');
+      fetchUsers();
+      alert('User created!');
+    } catch (error: any) {
+      alert(error.response?.data?.message || 'Create user failed');
+    }
+  };
+
+  const handleDeleteUser = async (id, username) => {
+    if (username === 'admin') {
+      alert('คุณไม่สามารถลบ user admin ได้');
+      return;
+    }
+    if (!confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบผู้ใช้ ${username}?`)) return;
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.delete(`${API_URL}/users/${id}`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchUsers();
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.response?.statusText || error.message || 'ลบผู้ใช้ไม่สำเร็จ';
+      alert(`ลบผู้ใช้ไม่สำเร็จ: ${msg} (${error.response?.status || 'Network Error'})`);
+    }
+  };
+
+  const toggleUploadPermission = async (id, currentStatus) => {
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.put(`${API_URL}/users/${id}/permissions`, { canUpload: !currentStatus }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchUsers();
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message;
+      alert(`Failed to update permission: ${msg}`);
+    }
+  };
+
+  const toggleUserRole = async (id, currentRole) => {
+    if (id === user.id) {
+      alert('คุณไม่สามารถเปลี่ยนสิทธิ์ของตัวเองได้');
+      return;
+    }
+    const newRole = currentRole === 'admin' ? 'user' : 'admin';
+    if (!confirm(`ต้องการเปลี่ยนสิทธิ์ผู้ใช้เป็น ${newRole} หรือไม่?`)) return;
+    
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.put(`${API_URL}/users/${id}/permissions`, { role: newRole }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchUsers();
+    } catch (error: any) {
+      const msg = error.response?.data?.message || error.message;
+      alert(`Failed to update role: ${msg}`);
+    }
+  };
+
+  const handleAdminResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTargetUser || !adminNewPassword) return;
+
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.post(`${API_URL}/users/${resetTargetUser.id}/reset-password`, {
+        newPassword: adminNewPassword
+      }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      alert(`รีเซ็ตรหัสผ่านให้คุณ ${resetTargetUser.username} สำเร็จแล้ว`);
+      setShowAdminResetModal(false);
+      setAdminNewPassword('');
+      setResetTargetUser(null);
+    } catch (error: any) {
+      console.error('Password reset error:', error);
+      const errorMsg = error.response?.data?.message || error.message || 'การรีเซ็ตรหัสผ่านล้มเหลว';
+      alert(`เกิดข้อผิดพลาด: ${errorMsg}`);
+    }
+  };
+
+  const handleUpdateDetails = async () => {
+    if (!editingFile) return;
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.put(`${API_URL}/files/${editingFile.id}/details`, { newName: editName, description: editDescription }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchFiles();
+      setEditingFile(null);
+    } catch (error) {
+      alert('Update details failed');
+    }
+  };
+
+  const handleUpdatePermissions = async () => {
+    if (!editingFile) return;
+    try {
+      const token = localStorage.getItem('sftp_token');
+      await axios.put(`${API_URL}/files/${editingFile.id}/permissions`, { allowedUsers: editPermissions }, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      fetchFiles();
+      setEditingFile(null);
+    } catch (error) {
+      alert('Update permissions failed');
+    }
+  };
+
+  if (loading) return <div className="dashboard-container">กำลังโหลด...</div>;
+
+  return (
+    <div className="dashboard-container">
+      <header>
+        <div>
+          <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <FileText color="#2563eb" /> SFTP Manager
+          </h1>
+          <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {user.role === 'admin' && (
+            <button 
+              className={`logout-btn ${showAdminPanel ? 'active' : ''}`} 
+              onClick={() => setShowAdminPanel(!showAdminPanel)}
+              style={showAdminPanel ? { background: '#eff6ff', borderColor: '#2563eb', color: '#2563eb' } : {}}
+            >
+              <Users size={18} /> {showAdminPanel ? 'ดูไฟล์' : 'จัดการ User'}
+            </button>
+          )}
+          <button className="logout-btn" onClick={() => setShowPasswordModal(true)}>
+            <Lock size={18} /> เปลี่ยนรหัสผ่าน
+          </button>
+          <button className="logout-btn" onClick={logout}>
+            <LogOut size={18} /> ออกจากระบบ
+          </button>
+        </div>
+      </header>
+
+      {/* Password Change Modal */}
+      {showPasswordModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div style={{ background: 'white', padding: '2rem', borderRadius: '12px', width: '100%', maxWidth: '400px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>เปลี่ยนรหัสผ่าน</h2>
+              <button onClick={() => setShowPasswordModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}><X /></button>
+            </div>
+            <form onSubmit={handlePasswordChange}>
+              <div className="input-field" style={{ marginBottom: '1rem' }}>
+                <label>รหัสผ่านปัจจุบัน</label>
+                <input type="password" value={passwordChangeCurrent} onChange={e => setPasswordChangeCurrent(e.target.value)} required style={{ width: '100%' }} />
+              </div>
+              <div className="input-field" style={{ marginBottom: '1rem' }}>
+                <label>รหัสผ่านใหม่</label>
+                <input type="password" value={passwordChangeNew} onChange={e => setPasswordChangeNew(e.target.value)} required style={{ width: '100%' }} />
+              </div>
+              <div className="input-field" style={{ marginBottom: '1.5rem' }}>
+                <label>ยืนยันรหัสผ่านใหม่</label>
+                <input type="password" value={passwordChangeConfirm} onChange={e => setPasswordChangeConfirm(e.target.value)} required style={{ width: '100%' }} />
+              </div>
+              <button type="submit" className="add-btn" style={{ width: '100%' }}>บันทึกการเปลี่ยนแปลง</button>
+              <button 
+                type="button"
+                onClick={() => setShowPasswordModal(false)} 
+                style={{ width: '100%', marginTop: '0.5rem', background: '#f1f5f9', border: 'none', padding: '0.75rem', borderRadius: '8px', cursor: 'pointer' }}
+              >
+                ยกเลิก
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {showAdminPanel ? (
+        <div className="admin-section">
+          <div className="add-contact">
+            <h2><UserPlus size={18} /> สร้างผู้ใช้งานใหม่</h2>
+            <form onSubmit={handleCreateUser} className="form-grid">
+              <div className="input-field">
+                <label>Username</label>
+                <input type="text" value={newUsername} onChange={e => setNewUsername(e.target.value)} required />
+              </div>
+              <div className="input-field">
+                <label>Password</label>
+                <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required />
+              </div>
+              <div className="input-field">
+                <label>Role</label>
+                <select value={newRole} onChange={e => setNewRole(e.target.value)}>
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </div>
+              <div className="input-field">
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', marginTop: '1.5rem' }}>
+                  <input type="checkbox" checked={newCanUpload} onChange={e => setNewCanUpload(e.target.checked)} />
+                  สามารถอัปโหลดไฟล์ได้
+                </label>
+              </div>
+              <div className="input-field" style={{ display: 'flex', alignItems: 'flex-end' }}>
+                <button type="submit" className="add-btn">สร้าง User</button>
+              </div>
+            </form>
+          </div>
+
+          <div className="list-container">
+            <h3>รายชื่อผู้ใช้งานทั้งหมด</h3>
+            {users.map(u => (
+              <div key={u.id} className="contact-card expanded" style={{ marginBottom: '0.5rem' }}>
+                <div className="contact-main" style={{ padding: '0.75rem 1.25rem' }}>
+                  <div className="name-row" style={{ marginBottom: 0 }}>
+                    <span className="contact-name">{u.username}</span>
+                    <span 
+                      className="group-badge" 
+                      style={{ cursor: u.id === user.id ? 'default' : 'pointer', opacity: u.id === user.id ? 0.7 : 1 }}
+                      onClick={() => toggleUserRole(u.id, u.role)}
+                      title={u.id === user.id ? 'คุณไม่สามารถเปลี่ยนสิทธิ์ตัวเองได้' : 'คลิกเพื่อเปลี่ยนสิทธิ์'}
+                    >
+                      {u.role}
+                    </span>
+                    <label className="switch" title={u.canUpload ? 'สามารถอัปโหลดได้' : 'ดาวน์โหลดได้อย่างเดียว'}>
+                      <input 
+                        type="checkbox" 
+                        checked={u.canUpload} 
+                        onChange={() => toggleUploadPermission(u.id, u.canUpload)}
+                        disabled={u.role === 'admin'}
+                      />
+                      <span className="slider"></span>
+                    </label>
+                    <span style={{ fontSize: '0.8rem', color: u.canUpload ? '#22c55e' : '#ef4444' }}>
+                      {u.canUpload ? 'Uploadable' : 'Download Only'}
+                    </span>
+                    <button 
+                      className="logout-btn" 
+                      style={{ marginLeft: '1rem', padding: '0.25rem 0.5rem', fontSize: '0.75rem', height: 'auto', width: 'auto' }}
+                      onClick={() => {
+                        setResetTargetUser(u);
+                        setShowAdminResetModal(true);
+                      }}
+                    >
+                      <Lock size={14} /> รีเซ็ตรหัส
+                    </button>
+                    {u.username !== 'admin' && (
+                      <button 
+                        className="delete-btn" 
+                        style={{ marginLeft: 'auto', padding: '0.25rem', height: 'auto', width: 'auto' }}
+                        onClick={() => handleDeleteUser(u.id, u.username)}
+                        title="ลบผู้ใช้งาน"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
+                  </div>
+                  <span style={{ color: '#94a3b8', fontSize: '0.8rem' }}>ID: {u.id}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <main>
+          {(user.role === 'admin' || user.canUpload) && (
+            <div className="add-contact">
+              <h2><Upload size={18} /> อัปโหลดเอกสารใหม่</h2>
+              <form onSubmit={handleUpload}>
+                <div className="form-grid">
+                  <div className="input-field full-width">
+                    <label>เลือกไฟล์</label>
+                    <input 
+                      type="file" 
+                      onChange={e => setSelectedFile(e.target.files ? e.target.files[0] : null)} 
+                      required 
+                    />
+                  </div>
+                  {user.role === 'admin' && (
+                    <div className="input-field full-width">
+                      <label>กำหนดสิทธิ์การเห็นไฟล์ (เลือกผู้ใช้)</label>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
+                        {users.filter(u => u.id !== user.id).map(u => (
+                          <label key={u.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: '#f8fafc', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
+                            <input 
+                              type="checkbox" 
+                              checked={allowedUsers.includes(u.id)} 
+                              onChange={(e) => {
+                                if (e.target.checked) setAllowedUsers([...allowedUsers, u.id]);
+                                else setAllowedUsers(allowedUsers.filter(id => id !== u.id));
+                              }}
+                            />
+                            {u.username}
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                <button type="submit" className="add-btn" disabled={uploading}>
+                  {uploading ? 'กำลังอัปโหลด...' : 'อัปโหลดไฟล์'}
+                </button>
+              </form>
+            </div>
+          )}
+
+          <div className="list-header">
+            <h3>รายการเอกสารที่เข้าถึงได้ ({files.length})</h3>
+          </div>
+
+          <div className="list-container">
+            {files.length === 0 ? (
+              <div className="empty-state">
+                <FileIcon size={48} style={{ opacity: 0.2, marginBottom: '1rem' }} />
+                <p>ไม่พบรายการไฟล์</p>
+              </div>
+            ) : (
+              files.map(file => (
+                <div key={file.id} className="contact-card expanded">
+                  <div className="contact-main">
+                    <div className="contact-info">
+                      <div className="name-row">
+                        <span className="contact-name">{file.originalName}</span>
+                        {file.uploadedBy === user.id && <span className="group-badge" style={{ background: '#f0fdf4', color: '#166534', borderColor: '#dcfce7' }}>Owner</span>}
+                      </div>
+                      {file.description && (
+                        <p style={{ margin: '0.25rem 0 0.5rem', fontSize: '0.85rem', color: '#475569' }}>
+                          <FileText size={12} style={{ display: 'inline', marginRight: '4px', verticalAlign: 'middle' }}/> 
+                          {file.description}
+                        </p>
+                      )}
+                      <div className="details-grid">
+                        <span className="contact-phone">
+                          <Settings size={14} /> {(file.size / 1024).toFixed(2)} KB
+                        </span>
+                        <span className="contact-phone">
+                          <User size={14} /> Uploaded by: {file.uploadedByName}
+                        </span>
+                        <span className="contact-phone">
+                          <Search size={14} /> {new Date(file.createdAt).toLocaleString()}
+                        </span>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', gap: '0.5rem' }}>
+                      {(user.role === 'admin' || file.uploadedBy === user.id) && (
+                        <button 
+                          className="logout-btn" 
+                          style={{ background: '#f8fafc' }}
+                          onClick={() => {
+                            setEditingFile(file);
+                            setEditName(file.originalName);
+                            setEditDescription(file.description || '');
+                            setEditPermissions(file.allowedUsers || []);
+                          }}
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                      )}
+                      <button 
+                        className="logout-btn" 
+                        style={{ background: '#eff6ff', color: '#2563eb', borderColor: '#dbeafe' }}
+                        onClick={() => handleDownload(file.id, file.originalName)}
+                      >
+                        <Download size={16} />
+                      </button>
+                      {(user.role === 'admin' || file.uploadedBy === user.id) && (
+                        <button 
+                          className="delete-btn"
+                          onClick={() => handleDeleteFile(file.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </main>
+      )}
+
+      {/* Admin Reset Password Modal */}
+      {showAdminResetModal && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div style={{ background: 'white', padding: '2rem', borderRadius: '12px', width: '100%', maxWidth: '400px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>รีเซ็ตรหัสผ่าน</h2>
+              <button onClick={() => setShowAdminResetModal(false)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}><X /></button>
+            </div>
+            <p style={{ marginBottom: '1rem', color: '#64748b' }}>ตั้งรหัสผ่านใหม่สำหรับผู้ใช้: <strong>{resetTargetUser?.username}</strong></p>
+            <form onSubmit={handleAdminResetPassword}>
+              <div className="input-field" style={{ marginBottom: '1.5rem' }}>
+                <label>รหัสผ่านใหม่</label>
+                <input 
+                  type="password" 
+                  value={adminNewPassword} 
+                  onChange={e => setAdminNewPassword(e.target.value)} 
+                  required 
+                  style={{ width: '100%' }} 
+                  placeholder="อย่างน้อย 4 ตัวอักษร"
+                />
+              </div>
+              <button type="submit" className="add-btn" style={{ width: '100%' }}>ยืนยันการรีเซ็ต</button>
+              <button 
+                type="button"
+                onClick={() => setShowAdminResetModal(false)} 
+                style={{ width: '100%', marginTop: '0.5rem', background: '#f1f5f9', border: 'none', padding: '0.75rem', borderRadius: '8px', cursor: 'pointer' }}
+              >
+                ยกเลิก
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Management Modal */}
+      {editingFile && (
+        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}>
+          <div style={{ background: 'white', padding: '2rem', borderRadius: '12px', width: '100%', maxWidth: '500px', maxHeight: '90vh', overflowY: 'auto' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+              <h2>จัดการไฟล์</h2>
+              <button onClick={() => setEditingFile(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b' }}><X /></button>
+            </div>
+
+            <div className="input-field" style={{ marginBottom: '1rem' }}>
+              <label>ชื่อไฟล์ที่แสดง (รองรับภาษาไทย)</label>
+              <input 
+                type="text" 
+                value={editName} 
+                onChange={e => setEditName(e.target.value)} 
+                style={{ width: '100%', marginTop: '0.5rem' }}
+              />
+            </div>
+
+            {user.role === 'admin' && (
+              <div className="input-field" style={{ marginBottom: '1.5rem' }}>
+                <label>รายละเอียดเพิ่มเติม (ทุกคนสามารถมองเห็นได้)</label>
+                <textarea 
+                  value={editDescription} 
+                  onChange={e => setEditDescription(e.target.value)} 
+                  style={{ width: '100%', marginTop: '0.5rem', padding: '0.75rem', borderRadius: '8px', border: '1px solid #cbd5e1', minHeight: '80px', fontFamily: 'inherit', resize: 'vertical' }}
+                  placeholder="ระบุรายละเอียดของไฟล์..."
+                />
+              </div>
+            )}
+            
+            <button className="add-btn" style={{ width: '100%', marginBottom: '1.5rem' }} onClick={handleUpdateDetails}>
+              บันทึกรายละเอียดไฟล์
+            </button>
+
+            {user.role === 'admin' && (
+              <div className="input-field" style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.5rem' }}>
+                <label>กำหนดสิทธิ์ผู้เข้าถึงไฟล์</label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem', marginBottom: '1rem' }}>
+                  {users.filter(u => u.id !== user.id).map(u => (
+                    <label key={u.id} style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', background: '#f8fafc', padding: '0.3rem 0.6rem', borderRadius: '4px', cursor: 'pointer' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={editPermissions.includes(u.id)} 
+                        onChange={(e) => {
+                          if (e.target.checked) setEditPermissions([...editPermissions, u.id]);
+                          else setEditPermissions(editPermissions.filter(id => id !== u.id));
+                        }}
+                      />
+                      {u.username}
+                    </label>
+                  ))}
+                </div>
+                <button className="add-btn" onClick={handleUpdatePermissions}>บันทึกสิทธิ์</button>
+              </div>
+            )}
+
+            <button 
+              onClick={() => setEditingFile(null)} 
+              style={{ width: '100%', marginTop: '1rem', background: '#f1f5f9', border: 'none', padding: '0.75rem', borderRadius: '8px', cursor: 'pointer' }}
+            >
+              ปิด
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const App = () => {
+  return (
+    <AuthProvider>
+      <Router>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route path="/" element={
+            <ProtectedRoute>
+              <Dashboard />
+            </ProtectedRoute>
+          } />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </Router>
+    </AuthProvider>
+  );
+};
+
+export default App;
