@@ -1,4 +1,4 @@
-import React, { useState, useEffect, createContext, useContext } from 'react';
+import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
 import { 
   BrowserRouter as Router, 
   Routes, 
@@ -18,13 +18,15 @@ import {
   Lock, 
   Search,
   Users,
-  Eye,
   Settings,
   Shield,
   Edit2,
-  Check,
   X,
-  File as FileIcon
+  File as FileIcon,
+  Database,
+  RotateCcw,
+  ClipboardList,
+  ArrowRight
 } from 'lucide-react';
 import './App.css';
 
@@ -149,6 +151,7 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeView, setActiveView] = useState<'home' | 'transfer'>('home');
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
@@ -175,7 +178,7 @@ const Dashboard = () => {
   const [editDescription, setEditDescription] = useState('');
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
 
-  const fetchFiles = async () => {
+  const fetchFiles = useCallback(async () => {
     try {
       const token = localStorage.getItem('sftp_token');
       const res = await axios.get(`${API_URL}/files`, {
@@ -185,9 +188,9 @@ const Dashboard = () => {
     } catch (error) {
       console.error('Fetch files failed', error);
     }
-  };
+  }, []);
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     if (user.role !== 'admin') return;
     try {
       const token = localStorage.getItem('sftp_token');
@@ -198,11 +201,11 @@ const Dashboard = () => {
     } catch (error) {
       console.error('Fetch users failed', error);
     }
-  };
+  }, [user.role]);
 
   useEffect(() => {
     Promise.all([fetchFiles(), fetchUsers()]).finally(() => setLoading(false));
-  }, [user]);
+  }, [fetchFiles, fetchUsers]);
 
   const handlePasswordChange = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -417,15 +420,27 @@ const Dashboard = () => {
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> SFTP Manager
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : activeView === 'home' ? 'SFTP Manager' : 'Transfer file'}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
+          {!showAdminPanel && activeView === 'transfer' && (
+            <button className="logout-btn" onClick={() => setActiveView('home')}>
+              <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> หน้า Home
+            </button>
+          )}
           {user.role === 'admin' && (
             <button 
               className={`logout-btn ${showAdminPanel ? 'active' : ''}`} 
-              onClick={() => setShowAdminPanel(!showAdminPanel)}
+              onClick={() => {
+                if (showAdminPanel) {
+                  setShowAdminPanel(false);
+                  setActiveView('transfer');
+                } else {
+                  setShowAdminPanel(true);
+                }
+              }}
               style={showAdminPanel ? { background: '#eff6ff', borderColor: '#2563eb', color: '#2563eb' } : {}}
             >
               <Users size={18} /> {showAdminPanel ? 'ดูไฟล์' : 'จัดการ User'}
@@ -560,6 +575,56 @@ const Dashboard = () => {
             ))}
           </div>
         </div>
+      ) : activeView === 'home' ? (
+        <main className="home-page">
+          <section className="home-welcome">
+            <span className="home-eyebrow">ระบบจัดการไฟล์และข้อมูล</span>
+            <h2>การจัดการ</h2>
+            <p>เลือกเมนูที่ต้องการใช้งาน</p>
+          </section>
+
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button transfer-card"
+              onClick={() => setActiveView('transfer')}
+            >
+              <span className="management-icon"><Upload size={24} /></span>
+              <span className="management-card-content">
+                <strong>Transfer file</strong>
+                <span>อัปโหลด จัดการ และดาวน์โหลดไฟล์</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+
+            <article className="management-card">
+              <span className="management-icon backup-icon"><Database size={24} /></span>
+              <span className="management-card-content">
+                <strong>Backup</strong>
+                <span>สำรองไฟล์และข้อมูลสำคัญ</span>
+              </span>
+              <span className="management-status">เร็วๆ นี้</span>
+            </article>
+
+            <article className="management-card">
+              <span className="management-icon restore-icon"><RotateCcw size={24} /></span>
+              <span className="management-card-content">
+                <strong>Restore</strong>
+                <span>กู้คืนไฟล์จากข้อมูลสำรอง</span>
+              </span>
+              <span className="management-status">เร็วๆ นี้</span>
+            </article>
+
+            <article className="management-card">
+              <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
+              <span className="management-card-content">
+                <strong>Review access log</strong>
+                <span>ตรวจสอบประวัติการเข้าถึงระบบ</span>
+              </span>
+              <span className="management-status">เร็วๆ นี้</span>
+            </article>
+          </div>
+        </main>
       ) : (
         <main>
           {(user.role === 'admin' || user.canUpload) && (
