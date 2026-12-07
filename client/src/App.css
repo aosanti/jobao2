@@ -368,3 +368,144 @@ input:checked + .slider {
 input:checked + .slider:before {
   transform: translateX(14px);
 }
+
+/* Home management menu */
+.home-page {
+  padding-top: 0.5rem;
+}
+
+.home-welcome {
+  margin-bottom: 1.5rem;
+}
+
+.home-eyebrow {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.home-welcome h2 {
+  margin-bottom: 0.4rem;
+  font-size: 1.75rem;
+}
+
+.home-welcome p {
+  color: var(--text-light);
+}
+
+.management-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.management-card {
+  display: flex;
+  min-height: 132px;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card-bg);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  text-align: left;
+}
+
+.management-card-button {
+  width: 100%;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+}
+
+.management-card-button:hover,
+.management-card-button:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 8px 18px rgba(37, 99, 235, 0.12);
+  transform: translateY(-2px);
+}
+
+.management-card-button:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.25);
+  outline-offset: 2px;
+}
+
+.management-icon {
+  display: flex;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #eff6ff;
+  color: var(--primary);
+}
+
+.backup-icon {
+  background: #ecfdf5;
+  color: #059669;
+}
+
+.restore-icon {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.access-log-icon {
+  background: #f5f3ff;
+  color: #7c3aed;
+}
+
+.management-card-content {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.management-card-content strong {
+  font-size: 1.05rem;
+}
+
+.management-card-content > span {
+  color: var(--text-light);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.management-card-action {
+  display: flex;
+  color: var(--primary);
+}
+
+.management-status {
+  flex: 0 0 auto;
+  padding: 0.3rem 0.55rem;
+  border-radius: 20px;
+  background: #f1f5f9;
+  color: var(--text-light);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .management-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .management-card {
+    min-height: 112px;
+    padding: 1rem;
+  }
+
+  .home-welcome h2 {
+    font-size: 1.5rem;
+  }
+}
