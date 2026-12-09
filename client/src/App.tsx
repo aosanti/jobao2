@@ -696,6 +696,7 @@ const Dashboard = () => {
               <span className="management-card-content">
                 <strong>Cacti-Review log</strong>
                 <span>เมนูตรวจสอบและกำหนดค่ารายงาน Cacti</span>
+                <span>กำหนดการ: ทำทุกวันอังคาร</span>
               </span>
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
