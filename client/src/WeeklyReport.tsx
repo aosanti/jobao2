@@ -150,23 +150,45 @@ const errorMessage = async (error: any) => {
 };
 
 // A web page cannot start programs by itself: the installer registers the "nccmail:" link on the user's PC.
-const NccMailPanel = () => {
-  const downloadInstaller = async () => {
-    try {
-      const res = await axios.get(`${API_URL}/nccmail/installer`, { headers: authHeaders(), responseType: 'blob' });
-      const url = URL.createObjectURL(res.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'Install-NccMail.cmd';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch (error: any) {
-      alert(`ดาวน์โหลดไม่สำเร็จ: ${await errorMessage(error)}`);
-    }
-  };
+const downloadInstaller = async () => {
+  try {
+    const res = await axios.get(`${API_URL}/nccmail/installer`, { headers: authHeaders(), responseType: 'blob' });
+    const url = URL.createObjectURL(res.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Install-NccMail.cmd';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (error: any) {
+    alert(`ดาวน์โหลดไม่สำเร็จ: ${await errorMessage(error)}`);
+  }
+};
 
+// Creates today's Cacti review folder (Buddhist year) on the user's PC and opens it.
+const CactiFolderPanel = () => (
+  <div className="add-contact">
+    <h2>สร้าง Folder วันที่ปัจจุบัน</h2>
+    <p className="report-note">
+      สร้าง Folder วันนี้ ({formatDate(today(), true, '-')}) ในเครื่อง PC ที่เปิดเว็บนี้ แล้วเปิดขึ้นมา
+      ที่ E:\DATA-Server_ AO\ISO-271001\Cacit\Review-log\{formatDate(today(), true, '-').slice(-4)}
+    </p>
+    <div className="report-actions">
+      <button type="button" className="add-btn" onClick={() => { window.location.href = 'cactifolder:open'; }}>
+        <FolderOpen size={16} /> สร้าง Folder วันนี้ และเปิด
+      </button>
+      <button type="button" className="add-btn" onClick={downloadInstaller}>
+        <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
+      </button>
+    </div>
+    <p className="report-note">
+      ครั้งแรกของแต่ละเครื่อง (หรือหลังมีการอัปเดต) ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก ถ้ากดแล้วไม่มีอะไรเกิดขึ้น แสดงว่ายังไม่ได้ติดตั้ง
+    </p>
+  </div>
+);
+
+const NccMailPanel = () => {
   return (
     <div className="add-contact">
       <h2>1.Run NccMail.ps1 (สร้าง Folder บันทึกเมล NCC Check จาก Outlook)</h2>
@@ -360,6 +382,7 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       </div>
 
       {showNccMail && <NccMailPanel />}
+      {cacti && <CactiFolderPanel />}
 
       {sections.map((section, index) => (
         <div className="add-contact" key={section.heading} onPaste={e => handlePaste(index, e)}>

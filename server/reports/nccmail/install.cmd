@@ -41,6 +41,23 @@ try {
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'NccMail', 16) }
 '@
 
+# Creates today's Cacti review folder (Buddhist year) and opens it. Change $root here if the folder moves.
+$cacti = Join-Path $dir 'cacti-folder.ps1'
+Set-Content -LiteralPath $cacti -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\ISO-271001\Cacit\Review-log'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    $now = Get-Date
+    $year = $now.Year + 543
+    $folder = [IO.Path]::Combine($root, "$year", ('{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $year))
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $folder)) { throw "Could not create $folder" }
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Cacti folder', 16) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -51,6 +68,7 @@ function Register-Link($key, $file, $options) {
 }
 Register-Link 'HKCU:\Software\Classes\nccmail' $run ''
 Register-Link 'HKCU:\Software\Classes\nccfolder' $open '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\cactifolder' $cacti '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'
