@@ -21,6 +21,25 @@ Set-Content -LiteralPath $run -Encoding UTF8 -Value @'
 $Host.UI.RawUI.WindowTitle = 'NccMail'
 try { & (Join-Path $PSScriptRoot 'NccMail.ps1') }
 catch { Write-Host "ERROR: $($_.Exception.Message)" -ForegroundColor Red }
+
+# Today's folder (Buddhist year, as NccMail.ps1 names it) and the four empty CSV files of the review.
+# The destination is the one written in NccMail.ps1. A file that is already there is never replaced.
+try {
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'NccMail.ps1'), [ref]$null, [ref]$null)
+    $root = ($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Root' }).DefaultValue.Value
+    $now = Get-Date
+    $year = $now.Year + 543
+    $folder = [IO.Path]::Combine($root, "$year", ('{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $year))
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $folder)) { throw "Could not create $folder" }
+    $date = '{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year
+    foreach ($name in 'Alerts_log', 'Audit_log', 'Events-LogSystem_log', 'Events-User_Access_log') {
+        $file = Join-Path $folder "${name}_$date.csv"
+        if (Test-Path -LiteralPath $file) { Write-Host "Already there: $file" }
+        else { [IO.File]::Create($file).Dispose(); Write-Host "Created: $file" }
+    }
+}
+catch { Write-Host "ERROR (today's folder): $($_.Exception.Message)" -ForegroundColor Red }
 Read-Host 'Press Enter to close'
 '@
 

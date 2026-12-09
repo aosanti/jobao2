@@ -485,6 +485,10 @@ const NccMailPanel = () => {
         ทำงานบนเครื่อง PC ที่เปิดเว็บนี้ ใช้ Outlook (classic) ของผู้ใช้ที่ login อยู่
         ครั้งแรกของแต่ละเครื่อง ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก (ไม่ต้อง Run as administrator)
       </p>
+      <p className="report-note">
+        หลังบันทึกเมลแล้ว จะสร้าง Folder วันนี้และไฟล์ CSV เปล่า 4 ไฟล์ ({formatDate(today(), false, '-')}):
+        Alerts_log, Audit_log, Events-LogSystem_log, Events-User_Access_log (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
+      </p>
       <div className="report-actions">
         <button type="button" className="add-btn" onClick={() => { window.location.href = 'nccmail:run'; }}>
           <Play size={16} /> Run NccMail.ps1
