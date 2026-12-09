@@ -43,7 +43,47 @@ const usagePercent = (values: Values) => {
   return total > 0 && values.used && used >= 0 ? ((used / total) * 100).toFixed(2) : '';
 };
 
-const buildSections = (values: Values, date: string, buddhist: boolean) => {
+// `label` is the short name shown on this page; `caption` is the line under the picture (Cacti only).
+type Section = { heading: string; text: string; label?: string; caption?: string };
+
+const CACTI_TITLE = 'ตรวจเช็ค Review Cacti log';
+const CACTI_INTRO = 'สรุปผลการตรวจเช็ค ไม่พบความผิดปกติ แสดงขั้นตอนผลการตรวจเช็คดังนี้';
+
+// Wording follows the sample document C_NET_ตรวจเช็ค-Review-Cacti-log; only the dates change.
+const buildCactiSections = (date: string, buddhist: boolean): Section[] => {
+  const day = formatDate(date, buddhist);
+  return [
+    {
+      label: '1.View Cacti Log',
+      heading: '1.View Cacti Log',
+      text: `ทำการตรวจเช็ค และ Export File Log ชื่อ file: Cacti-Log-System_${day} ออกมา จากการตรวจเช็คพบว่ามี WARNING ของระบบปกติ`,
+      caption: 'รูปที่ 1 การตรวจเช็ค และ File Log Cacti'
+    },
+    {
+      label: '2.คนหา Error, Failed',
+      heading: '2.คนหา Error, Failed เพื่อดูปัญหาที่เกิดขึ้น ไม่พบ Error,Fail',
+      text: '',
+      caption: 'รูปที่ 2 แสดง คนหา Error, Failed'
+    },
+    {
+      label: '3.View User Log',
+      heading: `3.View User Log เพื่อดูการ ใช้งาน พบว่ามีการ login จาก user เข้ามาปกติ และทำการ export เป็น file Cacti-user-login-History_1_${day} ,  Cacti-user-login-History_2_${day} ออกมา`,
+      text: '',
+      caption: 'รูปที่ 3 แสดง View User Log'
+    },
+    {
+      label: '4.View User Log Result Failed',
+      heading: '4. View User Log Result Failed เพื่อดูการ login ที่ผิดปกติ',
+      text: `จากการวิเคราะห์ มีการ login เข้ามาจาก user ของระบบ failed หลายครั้งและไม่สามารถ login ได้ และทำการ export เป็น Cacti-View-User-Log-Fail_1_${day} ,  Cacti-View-User-Log-Fail_2_${day} ออกมา`,
+      caption: 'รูปที่ 4 แสดง View User Log Result Failed'
+    }
+  ];
+};
+
+// The Cacti text box holds the heading line and the lines under it.
+const joinSection = (section: Section) => (section.text ? `${section.heading}\n${section.text}` : section.heading);
+
+const buildSections = (values: Values, date: string, buddhist: boolean): Section[] => {
   const v = (name: string) => values[name]?.trim() || '...';
   const range = `${formatDate(date, buddhist, '/', EXPORT_DAYS - 1)} – ${formatDate(date, buddhist)}`;
   const fileDate = formatDate(date, buddhist, '-');
@@ -157,22 +197,29 @@ const openTodayFolder = () => { window.location.href = 'nccfolder:open'; };
 const SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
   + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FServer%20Team%2Fsanti%2FNutanix%2FReviewLog';
 
-const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
+const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?: boolean; kind?: 'nutanix' | 'cacti' }) => {
+  const cacti = kind === 'cacti';
+  const count = cacti ? 4 : 6;
+  // Cacti has no numbers to read from the pictures.
+  const fieldsOf = (index: number) => (cacti ? undefined : FIELDS[index]);
+  const ocrKindOf = (index: number) => (cacti ? undefined : OCR_KIND[index]);
+
   const [date, setDate] = useState(today);
   const [buddhist, setBuddhist] = useState(false);
-  const [title, setTitle] = useState(DEFAULT_TITLE);
+  const [title, setTitle] = useState(cacti ? CACTI_TITLE : DEFAULT_TITLE);
+  const [intro, setIntro] = useState(CACTI_INTRO);
   const [values, setValues] = useState<Values>({});
-  const [images, setImages] = useState<(Image | null)[]>(Array(6).fill(null));
+  const [images, setImages] = useState<(Image | null)[]>(Array(count).fill(null));
   const [editedTexts, setEditedTexts] = useState<Record<number, string>>({});
   const [ocrStatus, setOcrStatus] = useState<Record<number, string>>({});
   const [creating, setCreating] = useState('');
-  const imageVersion = useRef<number[]>(Array(6).fill(0));
+  const imageVersion = useRef<number[]>(Array(count).fill(0));
   const imagesRef = useRef(images);
   imagesRef.current = images;
 
   useEffect(() => () => imagesRef.current.forEach(image => image && URL.revokeObjectURL(image.url)), []);
 
-  const sections = buildSections(values, date || today(), buddhist);
+  const sections = cacti ? buildCactiSections(date || today(), buddhist) : buildSections(values, date || today(), buddhist);
 
   const setImage = (index: number, image: Image | null) => {
     setImages(current => {
@@ -184,7 +231,7 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
 
   // Clears the values taken from the previous picture so they cannot end up in the new report.
   const resetValues = (index: number) => {
-    const names = FIELDS[index]?.map(f => f.name);
+    const names = fieldsOf(index)?.map(f => f.name);
     if (names) setValues(current => Object.fromEntries(Object.entries(current).filter(([key]) => !names.includes(key))));
     setOcrStatus(current => ({ ...current, [index]: '' }));
   };
@@ -199,10 +246,11 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       setImage(index, { file, url: URL.createObjectURL(file) });
       resetValues(index);
 
-      if (!OCR_KIND[index]) return;
+      const ocrKind = ocrKindOf(index);
+      if (!ocrKind) return;
       setOcrStatus(current => ({ ...current, [index]: 'กำลังอ่านตัวเลขจากรูป...' }));
       const form = new FormData();
-      form.append('kind', OCR_KIND[index]);
+      form.append('kind', ocrKind);
       form.append('image', file, 'ocr.png');
       const res = await axios.post(`${API_URL}/ocr`, form, { headers: authHeaders() });
       if (version !== imageVersion.current[index]) return;
@@ -211,7 +259,7 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       const found = Object.keys(res.data).length;
       setOcrStatus(current => ({
         ...current,
-        [index]: `อ่านค่าได้ ${found}/${FIELDS[index].length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`
+        [index]: `อ่านค่าได้ ${found}/${fieldsOf(index)!.length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`
       }));
     } catch (error: any) {
       if (version !== imageVersion.current[index]) return;
@@ -238,7 +286,11 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       alert('กรุณาเลือกวันที่ดำเนินการ');
       return;
     }
-    const finalSections = sections.map((s, i) => ({ heading: s.heading, text: editedTexts[i] ?? s.text }));
+    const finalSections = sections.map((s, i) => {
+      if (!cacti) return { heading: s.heading, text: editedTexts[i] ?? s.text };
+      const [heading, ...rest] = (editedTexts[i] ?? joinSection(s)).split('\n');
+      return { heading, text: rest.join('\n').trim(), caption: s.caption };
+    });
     const missing = images.flatMap((image, i) => (image ? [] : [i + 1]));
     const warnings = [
       missing.length ? `ยังไม่ได้แนบรูปที่ ${missing.join(', ')}` : '',
@@ -253,6 +305,7 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       title,
       subtitle: 'ประจำสัปดาห์',
       operationDate: formatDate(date, buddhist),
+      ...(cacti ? { style: 'banner', intro } : {}),
       sections: finalSections
     }));
     images.forEach((image, i) => image && form.append(`image${i}`, image.file, `image${i}`));
@@ -264,7 +317,8 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       const link = document.createElement('a');
       link.href = url;
       // The file name always carries the current date in the Christian era, whatever the document shows.
-      link.download = `C_NET_Nutanix-Log_Status_and_Review_${formatDate(today(), false, '-')}.${format}`;
+      const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log' : 'C_NET_Nutanix-Log_Status_and_Review';
+      link.download = `${baseName}_${formatDate(today(), false, '-')}.${format}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -296,6 +350,12 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
               <option value="be">พ.ศ.</option>
             </select>
           </div>
+          {cacti && (
+            <div className="input-field full-width">
+              <label>สรุปผล (ข้อความก่อนข้อ 1)</label>
+              <input type="text" value={intro} onChange={e => setIntro(e.target.value)} />
+            </div>
+          )}
         </div>
       </div>
 
@@ -304,7 +364,7 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
       {sections.map((section, index) => (
         <div className="add-contact" key={section.heading} onPaste={e => handlePaste(index, e)}>
           {/* The NccMail step is number 1 on this page only; the document keeps its own numbering. */}
-          <h2>{showNccMail ? section.heading.replace(/^\d+/, String(index + 2)) : section.heading}</h2>
+          <h2>{section.label ?? (showNccMail ? section.heading.replace(/^\d+/, String(index + 2)) : section.heading)}</h2>
 
           <div className="report-image" tabIndex={0}>
             {images[index] ? (
@@ -331,9 +391,9 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
 
           {ocrStatus[index] && <p className="report-note">{ocrStatus[index]}</p>}
 
-          {FIELDS[index] && (
+          {fieldsOf(index) && (
             <div className="form-grid">
-              {FIELDS[index].map(field => (
+              {fieldsOf(index)!.map(field => (
                 <div className="input-field" key={field.name}>
                   <label>{field.label}</label>
                   <input
@@ -347,10 +407,10 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
           )}
 
           <div className="input-field">
-            <label>ข้อความในเอกสาร (แก้ไขได้)</label>
+            <label>{cacti ? 'ข้อความในเอกสาร — บรรทัดแรกคือหัวข้อ (แก้ไขได้)' : 'ข้อความในเอกสาร (แก้ไขได้)'}</label>
             <textarea
-              rows={3}
-              value={editedTexts[index] ?? section.text}
+              rows={cacti ? 4 : 3}
+              value={editedTexts[index] ?? (cacti ? joinSection(section) : section.text)}
               onChange={e => setEditedTexts({ ...editedTexts, [index]: e.target.value })}
             />
           </div>

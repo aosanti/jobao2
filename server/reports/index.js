@@ -8,7 +8,7 @@ const buildPdf = require('./pdf');
 const ocr = require('./ocr');
 
 const router = express.Router();
-const SECTION_COUNT = 6;
+const MAX_SECTIONS = 12; // Nutanix has 6 sections, Cacti 4
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, fieldSize: 100 * 1024 } });
 
 const formats = {
@@ -38,7 +38,7 @@ router.post('/ocr', upload.single('image'), async (req, res) => {
     }
 });
 
-const imageFields = Array.from({ length: SECTION_COUNT }, (_, i) => ({ name: `image${i}`, maxCount: 1 }));
+const imageFields = Array.from({ length: MAX_SECTIONS }, (_, i) => ({ name: `image${i}`, maxCount: 1 }));
 
 router.post('/weekly/:format', upload.fields(imageFields), async (req, res) => {
     const format = Object.hasOwn(formats, req.params.format) ? formats[req.params.format] : null;
@@ -51,11 +51,14 @@ router.post('/weekly/:format', upload.fields(imageFields), async (req, res) => {
         return res.status(400).json({ message: 'Invalid report data' });
     }
     const valid = report && [report.title, report.subtitle, report.operationDate].every(v => isText(v, 500))
-        && Array.isArray(report.sections) && report.sections.length === SECTION_COUNT
-        && report.sections.every(s => s && isText(s.heading, 500) && isText(s.text, 4000));
+        && (report.style === undefined || report.style === 'banner')
+        && (report.intro === undefined || isText(report.intro, 4000))
+        && Array.isArray(report.sections) && report.sections.length >= 1 && report.sections.length <= MAX_SECTIONS
+        && report.sections.every(s => s && isText(s.heading, 500) && isText(s.text, 4000)
+            && (s.caption === undefined || isText(s.caption, 500)));
     if (!valid) return res.status(400).json({ message: 'Invalid report data' });
 
-    for (let i = 0; i < SECTION_COUNT; i++) {
+    for (let i = 0; i < report.sections.length; i++) {
         const file = req.files?.[`image${i}`]?.[0];
         report.sections[i].image = file ? readImage(file.buffer) : null;
         if (file && !report.sections[i].image) {

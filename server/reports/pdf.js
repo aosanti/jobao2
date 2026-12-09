@@ -2,6 +2,7 @@ const PDFDocument = require('pdfkit');
 
 const REGULAR = require.resolve('@expo-google-fonts/sarabun/400Regular/Sarabun_400Regular.ttf');
 const BOLD = require.resolve('@expo-google-fonts/sarabun/700Bold/Sarabun_700Bold.ttf');
+const BLUE = '#4F81BD';
 const MARGIN = 57; // 2 cm
 const MAX_IMAGE_HEIGHT = 300;
 const words = new Intl.Segmenter('th', { granularity: 'word' });
@@ -58,14 +59,33 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
         }
     };
 
-    draw(layout(report.title, { font: 'bold', size: 15 }), 'center');
-    draw(layout(report.subtitle, { font: 'bold', size: 13 }), 'center');
-    draw(layout(`วันที่ดำเนินการ ${report.operationDate}`), 'right');
+    // "banner" is the Cacti layout: one title line between two rules, a summary, plain headings, captions under the pictures.
+    const banner = report.style === 'banner';
+    if (banner) {
+        const rule = () => {
+            y += 8;
+            doc.moveTo(MARGIN + 20, y).lineTo(MARGIN + width - 20, y).lineWidth(0.8).strokeColor(BLUE).stroke();
+            y += 8;
+        };
+        rule();
+        doc.fillColor(BLUE);
+        draw(layout(`${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { font: 'bold', size: 16 }), 'center');
+        doc.fillColor('black');
+        rule();
+        if (report.intro) {
+            y += 16;
+            draw(layout(report.intro));
+        }
+    } else {
+        draw(layout(report.title, { font: 'bold', size: 15 }), 'center');
+        draw(layout(report.subtitle, { font: 'bold', size: 13 }), 'center');
+        draw(layout(`วันที่ดำเนินการ ${report.operationDate}`), 'right');
+    }
 
     report.sections.forEach((section, index) => {
-        const heading = layout(section.heading, { font: 'bold', size: 13 });
-        const body = layout(section.text, { indent: 18 });
-        const caption = layout(`รูปที่ ${index + 1}`, { size: 11 });
+        const heading = layout(section.heading, { font: banner ? 'regular' : 'bold', size: 13 });
+        const body = layout(section.text, { indent: banner ? 0 : 18 });
+        const caption = layout(section.caption || `รูปที่ ${index + 1}`, { size: banner ? 12 : 11 });
         let image = null;
         if (section.image) {
             const { width: w, height: h } = section.image;
@@ -73,6 +93,8 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
             image = { width: w * scale, height: h * scale };
         }
 
+        // A section without text (the finding is in its heading) has no body lines.
+        if (!section.text) body.lines = [];
         const total = 10 + heading.lines.length * heading.lineHeight + body.lines.length * body.lineHeight
             + (image ? image.height + 6 + caption.lineHeight : 0);
         if (y + total > bottom && total <= bottom - MARGIN) newPage();
@@ -84,7 +106,7 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
             if (y + image.height + caption.lineHeight > bottom) newPage();
             doc.image(section.image.data, MARGIN + (width - image.width) / 2, y, image);
             y += image.height + 6;
-            draw(caption, 'center');
+            draw(caption, banner ? 'left' : 'center');
         }
     });
 

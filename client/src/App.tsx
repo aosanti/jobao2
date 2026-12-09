@@ -735,9 +735,9 @@ const Dashboard = () => {
           </div>
         </main>
       ) : activeView === 'weeklyConfig' ? (
-        <WeeklyReport showNccMail />
+        <WeeklyReport showNccMail key="nutanix" />
       ) : activeView === 'cactiConfig' ? (
-        <WeeklyReport />
+        <WeeklyReport kind="cacti" key="cacti" />
       ) : (
         <main>
           {(user.role === 'admin' || user.canUpload) && (
