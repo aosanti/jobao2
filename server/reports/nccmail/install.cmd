@@ -67,6 +67,15 @@ if (Test-Path -LiteralPath $root) { Start-Process explorer.exe -ArgumentList "`"
 else { $null = $shell.Popup("Folder not found: $root", 0, 'Cacti folder', 16) }
 '@
 
+# Opens the Firewall/IPS ReviewLog folder (nothing is created)
+$paloRoot = Join-Path $dir 'paloalto-root.ps1'
+Set-Content -LiteralPath $paloRoot -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\ISO-271001\Paloalto\ReviewLog'
+$shell = New-Object -ComObject WScript.Shell
+if (Test-Path -LiteralPath $root) { Start-Process explorer.exe -ArgumentList "`"$root`"" }
+else { $null = $shell.Popup("Folder not found: $root", 0, 'Firewall folder', 16) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -79,6 +88,7 @@ Register-Link 'HKCU:\Software\Classes\nccmail' $run ''
 Register-Link 'HKCU:\Software\Classes\nccfolder' $open '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactifolder' $cacti '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactiroot' $cactiRoot '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\paloroot' $paloRoot '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'

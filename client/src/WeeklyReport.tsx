@@ -381,6 +381,32 @@ const CACTI_URL ='https://cacti-mk1.network.cmu.ac.th/';
 const CACTI_SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
   + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FServer%20Team%2Fsanti%2FCacti%2FReview-log';
 
+// The Firewall Review-LOG folder on SharePoint, without the sharing token of the original link (this source is public).
+const FIREWALL_SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
+  + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FSecurity%2Fsanti%2FFirewall%2FReview-LOG';
+
+// Links for the Firewall/IPS report: the ReviewLog folder on the user's PC and on SharePoint.
+const FirewallLinksPanel = () => (
+  <div className="add-contact">
+    <h2>Folder เก็บ Log Firewall/IPS</h2>
+    <p className="report-note">E:\DATA-Server_ AO\ISO-271001\Paloalto\ReviewLog (ในเครื่อง PC ที่เปิดเว็บนี้)</p>
+    <div className="report-actions">
+      <button type="button" className="add-btn" onClick={() => { window.location.href = 'paloroot:open'; }}>
+        <FolderOpen size={16} /> เปิด Folder ReviewLog
+      </button>
+      <button type="button" className="add-btn" onClick={() => window.open(FIREWALL_SHAREPOINT_URL, '_blank', 'noopener')}>
+        <ExternalLink size={16} /> เปิด SharePoint
+      </button>
+      <button type="button" className="add-btn" onClick={downloadInstaller}>
+        <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
+      </button>
+    </div>
+    <p className="report-note">
+      ครั้งแรกของแต่ละเครื่อง (หรือหลังมีการอัปเดต) ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก ถ้ากดแล้วไม่มีอะไรเกิดขึ้น แสดงว่ายังไม่ได้ติดตั้ง
+    </p>
+  </div>
+);
+
 // Creates today's Cacti review folder (Buddhist year) on the user's PC and opens it.
 const CactiFolderPanel = () => (
   <div className="add-contact">
@@ -639,6 +665,7 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
 
       {showNccMail && <NccMailPanel />}
       {cacti && <CactiFolderPanel />}
+      {firewall && <FirewallLinksPanel />}
 
       {sections.map((section, index) => (
         <div className="add-contact" key={index} onPaste={e => handlePaste(index, e)}>
