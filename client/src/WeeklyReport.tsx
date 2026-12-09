@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Download, FolderOpen, Play, X } from 'lucide-react';
+import { Download, ExternalLink, FolderOpen, Play, X } from 'lucide-react';
 
 const API_URL = '/api/reports';
 const EXPORT_DAYS = 16; // the export range includes both the first and the last day
@@ -151,6 +151,11 @@ const NccMailPanel = () => {
 
 // Opens the folder NccMail.ps1 created today, on the user's PC.
 const openTodayFolder = () => { window.location.href = 'nccfolder:open'; };
+
+// The ReviewLog folder on SharePoint. The sharing token of the original link is left out on purpose:
+// this source is public, and people with access to the site open the folder after signing in.
+const SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
+  + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FServer%20Team%2Fsanti%2FNutanix%2FReviewLog';
 
 const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
   const [date, setDate] = useState(today);
@@ -378,6 +383,11 @@ const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
         {showNccMail && (
           <button type="button" className="add-btn" onClick={openTodayFolder}>
             <FolderOpen size={16} /> เปิด Folder วันนี้
+          </button>
+        )}
+        {showNccMail && (
+          <button type="button" className="add-btn" onClick={() => window.open(SHAREPOINT_URL, '_blank', 'noopener')}>
+            <ExternalLink size={16} /> เปิด SharePoint
           </button>
         )}
       </div>
