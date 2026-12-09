@@ -93,6 +93,21 @@ if (Test-Path -LiteralPath $root) { Start-Process explorer.exe -ArgumentList "`"
 else { $null = $shell.Popup("Folder not found: $root", 0, 'Firewall folder', 16) }
 '@
 
+# Opens the Nutanix login page in Firefox
+$firefox = Join-Path $dir 'nutanix-firefox.ps1'
+Set-Content -LiteralPath $firefox -Encoding UTF8 -Value @'
+$url = 'https://cloud-mgmt.cmu.ac.th:9440/ui/iam/login?'
+$shell = New-Object -ComObject WScript.Shell
+$exe = @(
+    (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe' -ErrorAction SilentlyContinue).'(default)',
+    (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\firefox.exe' -ErrorAction SilentlyContinue).'(default)',
+    "$env:ProgramFiles\Mozilla Firefox\firefox.exe",
+    "${env:ProgramFiles(x86)}\Mozilla Firefox\firefox.exe"
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if ($exe) { Start-Process -FilePath $exe -ArgumentList $url }
+else { $null = $shell.Popup('Firefox was not found on this PC.', 0, 'Nutanix', 48) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -106,6 +121,7 @@ Register-Link 'HKCU:\Software\Classes\nccfolder' $open '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactifolder' $cacti '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactiroot' $cactiRoot '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\paloroot' $paloRoot '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\nutanixfirefox' $firefox '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'

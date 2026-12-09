@@ -413,7 +413,6 @@ const downloadInstaller = async () => {
   }
 };
 
-const NUTANIX_URL = 'https://cloud-mgmt.cmu.ac.th:9440/ui/iam/login?';
 const CACTI_URL ='https://cacti-mk1.network.cmu.ac.th/';
 // The Review-log folder on SharePoint, without the sharing token of the original link (this source is public).
 const CACTI_SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
@@ -490,8 +489,8 @@ const NccMailPanel = () => {
         <button type="button" className="add-btn" onClick={() => { window.location.href = 'nccmail:run'; }}>
           <Play size={16} /> Run NccMail.ps1
         </button>
-        <button type="button" className="add-btn" onClick={() => window.open(NUTANIX_URL, '_blank', 'noopener')}>
-          <ExternalLink size={16} /> เปิด Nutanix
+        <button type="button" className="add-btn" onClick={() => { window.location.href = 'nutanixfirefox:open'; }}>
+          <ExternalLink size={16} /> เปิด Nutanix (Firefox)
         </button>
         <button type="button" className="add-btn" onClick={downloadInstaller}>
           <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
