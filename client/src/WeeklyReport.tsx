@@ -150,6 +150,73 @@ const errorMessage = async (error: any) => {
 };
 
 // A web page cannot start programs by itself: the installer registers the "nccmail:" link on the user's PC.
+// --- Saving into today's Cacti folder -------------------------------------------------------------
+// A web page may not write to a path by itself. The user picks the Review-log folder once; the browser
+// remembers it, and the Save dialog then opens in <Review-log>\<BE year>\<dd-MM-BE year>.
+const HANDLE_KEY = 'cacti-review-log';
+
+const handleStore = async (): Promise<IDBObjectStore> => {
+  const db = await new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open('jobao2-handles', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('handles');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  return db.transaction('handles', 'readwrite').objectStore('handles');
+};
+const request = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
+  r.onsuccess = () => resolve(r.result);
+  r.onerror = () => reject(r.error);
+});
+
+const cactiRootFolder = async (): Promise<any> => {
+  const store = await handleStore();
+  let root: any = await request(store.get(HANDLE_KEY)).catch(() => undefined);
+  const options = { mode: 'readwrite' };
+  if (root && (await root.queryPermission(options)) !== 'granted' && (await root.requestPermission(options)) !== 'granted') root = undefined;
+  if (!root) {
+    root = await (window as any).showDirectoryPicker({ id: 'cacti-review-log', mode: 'readwrite' });
+    if (root.name.toLowerCase() !== 'review-log'
+      && !confirm(`Folder ที่เลือกคือ "${root.name}" ไม่ใช่ Review-log\nต้องการใช้ folder นี้ต่อหรือไม่?`)) {
+      throw new DOMException('cancelled', 'AbortError');
+    }
+    await request((await handleStore()).put(root, HANDLE_KEY));
+  }
+  return root;
+};
+
+const forgetCactiRootFolder = async () => {
+  try { await request((await handleStore()).delete(HANDLE_KEY)); } catch (e) {}
+};
+
+// Creates today's folder and opens the Save dialog in it. Returns null when the browser cannot do that
+// (the file is then downloaded as usual). Throws AbortError when the user cancels.
+const chooseCactiTarget = async (fileName: string, mime: string, extension: string): Promise<any> => {
+  const w = window as any;
+  if (!w.showDirectoryPicker || !w.showSaveFilePicker) return null;
+  try {
+    const root = await cactiRootFolder();
+    const [day, month, year] = formatDate(today(), true, '-').split('-');
+    const yearFolder = await root.getDirectoryHandle(year, { create: true });
+    const dayFolder = await yearFolder.getDirectoryHandle(`${day}-${month}-${year}`, { create: true });
+    return await w.showSaveFilePicker({
+      suggestedName: fileName,
+      startIn: dayFolder,
+      types: [{ description: extension.toUpperCase(), accept: { [mime]: [`.${extension}`] } }]
+    });
+  } catch (error: any) {
+    if (error?.name === 'AbortError') throw error;
+    await forgetCactiRootFolder();
+    alert(`บันทึกลง Folder วันนี้ไม่ได้ (${error?.message || error}) ระบบจะดาวน์โหลดไฟล์ตามปกติ\nครั้งต่อไปให้เลือก Folder Review-log ใหม่`);
+    return null;
+  }
+};
+
+const MIME: Record<string, string> = {
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  pdf: 'application/pdf'
+};
+
 const downloadInstaller = async () => {
   try {
     const res = await axios.get(`${API_URL}/nccmail/installer`, { headers: authHeaders(), responseType: 'blob' });
@@ -319,8 +386,19 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       finalSections.some(s => s.text.includes('...')) ? 'ยังกรอกตัวเลขไม่ครบ' : ''
     ].filter(Boolean);
     if (warnings.length && !confirm(`${warnings.join('\n')}\nต้องการสร้างเอกสารต่อหรือไม่?`)) return;
-    // Before the request: browsers only open a program shortly after a click.
+    // Before the request: browsers only open a program or a Save dialog shortly after a click.
     if (showNccMail) openTodayFolder();
+    // The file name always carries the current date in the Christian era, whatever the document shows.
+    const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log' : 'C_NET_Nutanix-Log_Status_and_Review';
+    const fileName = `${baseName}_${formatDate(today(), false, '-')}.${format}`;
+    let target: any = null;
+    if (cacti) {
+      try {
+        target = await chooseCactiTarget(fileName, MIME[format], format);
+      } catch (error) {
+        return; // the user closed a dialog
+      }
+    }
 
     const form = new FormData();
     form.append('report', JSON.stringify({
@@ -335,12 +413,17 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
     setCreating(format);
     try {
       const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
+      if (target) {
+        const writable = await target.createWritable();
+        await writable.write(res.data);
+        await writable.close();
+        alert(`บันทึกไฟล์แล้ว: ${target.name}`);
+        return;
+      }
       const url = URL.createObjectURL(res.data);
       const link = document.createElement('a');
       link.href = url;
-      // The file name always carries the current date in the Christian era, whatever the document shows.
-      const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log' : 'C_NET_Nutanix-Log_Status_and_Review';
-      link.download = `${baseName}_${formatDate(today(), false, '-')}.${format}`;
+      link.download = fileName;
       document.body.appendChild(link);
       link.click();
       link.remove();
