@@ -311,20 +311,27 @@ const request = <T,>(r: IDBRequest<T>) => new Promise<T>((resolve, reject) => {
   r.onerror = () => reject(r.error);
 });
 
-const cactiRootFolder = async (): Promise<any> => {
-  const store = await handleStore();
-  let root: any = await request(store.get(HANDLE_KEY)).catch(() => undefined);
+// The folder remembered from an earlier visit, when the browser still lets us write to it.
+const rememberedFolder = async (): Promise<any> => {
+  const handle: any = await request((await handleStore()).get(HANDLE_KEY)).catch(() => undefined);
   const options = { mode: 'readwrite' };
-  if (root && (await root.queryPermission(options)) !== 'granted' && (await root.requestPermission(options)) !== 'granted') root = undefined;
-  if (!root) {
-    root = await (window as any).showDirectoryPicker({ id: 'cacti-review-log', mode: 'readwrite' });
-    if (root.name.toLowerCase() !== 'review-log'
-      && !confirm(`Folder ที่เลือกคือ "${root.name}" ไม่ใช่ Review-log\nต้องการใช้ folder นี้ต่อหรือไม่?`)) {
-      throw new DOMException('cancelled', 'AbortError');
-    }
-    await request((await handleStore()).put(root, HANDLE_KEY));
+  if (handle && (await handle.queryPermission(options)) !== 'granted' && (await handle.requestPermission(options)) !== 'granted') {
+    return undefined;
   }
-  return root;
+  return handle;
+};
+
+// Today's folder out of the folder the user picked. The picked folder may be Review-log (today's folder is
+// made inside it), the year folder, or today's folder itself; null when it is none of these.
+const todayFolderIn = async (picked: any): Promise<any> => {
+  const [day, month, year] = formatDate(today(), true, '-').split('-');
+  const dayName = `${day}-${month}-${year}`;
+  if (picked.name === dayName) return picked;
+  if (picked.name === year) return picked.getDirectoryHandle(dayName, { create: true });
+  if (picked.name.toLowerCase() === 'review-log') {
+    return (await picked.getDirectoryHandle(year, { create: true })).getDirectoryHandle(dayName, { create: true });
+  }
+  return null;
 };
 
 const forgetCactiRootFolder = async () => {
@@ -337,10 +344,20 @@ const forgetCactiRootFolder = async () => {
 const cactiTodayFolder = async (): Promise<any> => {
   if (!(window as any).showDirectoryPicker) return null;
   try {
-    const root = await cactiRootFolder();
-    const [day, month, year] = formatDate(today(), true, '-').split('-');
-    const yearFolder = await root.getDirectoryHandle(year, { create: true });
-    return await yearFolder.getDirectoryHandle(`${day}-${month}-${year}`, { create: true });
+    const remembered = await rememberedFolder();
+    let folder = remembered ? await todayFolderIn(remembered) : null;
+    if (!folder) {
+      if (remembered) await forgetCactiRootFolder(); // e.g. the folder of an earlier day
+      const picked = await (window as any).showDirectoryPicker({ id: 'cacti-review-log', mode: 'readwrite' });
+      folder = await todayFolderIn(picked);
+      if (!folder) {
+        alert(`Folder ที่เลือกคือ "${picked.name}" กรุณาเลือก folder Review-log (หรือ folder ของวันนี้)`);
+        throw new DOMException('cancelled', 'AbortError');
+      }
+      // Today's folder alone is not kept: tomorrow it is another folder.
+      if (picked.name !== folder.name) await request((await handleStore()).put(picked, HANDLE_KEY));
+    }
+    return folder;
   } catch (error: any) {
     if (error?.name === 'AbortError') throw error;
     await forgetCactiRootFolder();
