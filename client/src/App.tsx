@@ -683,6 +683,7 @@ const Dashboard = () => {
               <span className="management-card-content">
                 <strong>Nutanix-Review log</strong>
                 <span>เมนูตรวจสอบและกำหนดค่ารายงาน Nutanix</span>
+                <span>กำหนดการ: ทำทุกวัน จันทร์</span>
               </span>
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
@@ -712,7 +713,6 @@ const Dashboard = () => {
               <span className="management-card-content">
                 <strong>กำหนดค่า-Nutanix-Review log</strong>
                 <span>กำหนดข้อมูลและสร้างรายงานตรวจสอบ Nutanix</span>
-                <span>กำหนดการ: ทำทุกวัน จันทร์</span>
               </span>
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
