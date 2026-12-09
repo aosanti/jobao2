@@ -16,9 +16,9 @@ const buildDocx = (report) => {
             alignment: AlignmentType.CENTER,
             spacing: { before: 200, after: 400 },
             border: { top: rule, bottom: rule },
-            children: [text(`${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { bold: true, italics: true, size: 40, color: BLUE })]
+            children: [text(report.headline || `${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { bold: true, italics: true, size: 40, color: BLUE })]
         }),
-        ...(report.intro ? [new Paragraph({ spacing: { before: 200, after: 200 }, children: [text(report.intro)] })] : [])
+        ...(report.intro ? report.intro.split('\n').map((line, i) => new Paragraph({ spacing: { before: i ? 0 : 200 }, children: [text(line)] })) : [])
     ] : [
         new Paragraph({ alignment: AlignmentType.CENTER, children: [text(report.title, { bold: true, size: 36 })] }),
         new Paragraph({ alignment: AlignmentType.CENTER, children: [text(report.subtitle, { bold: true })] }),

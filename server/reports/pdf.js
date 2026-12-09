@@ -69,7 +69,7 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
         };
         rule();
         doc.fillColor(BLUE);
-        draw(layout(`${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { font: 'bold', size: 16 }), 'center');
+        draw(layout(report.headline || `${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { font: 'bold', size: 16 }), 'center');
         doc.fillColor('black');
         rule();
         if (report.intro) {

@@ -137,7 +137,65 @@ const parseCluster = (lines, limit) => {
     };
 };
 
-const parsers = { dashboard: parseDashboard, cluster: parseCluster };
+const identical = (a, b) => a.x0 === b.x0 && a.y0 === b.y0 && a.x1 === b.x1 && a.y1 === b.y1;
+// A value inside the label's own text ("Last 60 minutes") is not the widget's value.
+const outsideLabel = (label, value) => !identical(label, value);
+
+// Palo Alto dashboard: "Management CPU 7%", "Data Plane CPU 3%", "Session Count 12345 / 4999998", "ACC Risk Factor".
+const CPU_PERCENT = /(?<![\d.,])(\d{1,3}(?:\.\d+)?)\s*%/;
+const SESSIONS = /(?<![\d.,])(\d[\d,]*)\s*\/\s*\d[\d,]*/;
+const INTEGER = /(?<![\d.,])(\d[\d,]*)(?![\d.,%])/;
+const RISK = /(?<![\d.,])(\d(?:\.\d+)?)(?![\d.,%])/;
+
+const parseFirewall = (lines, limit) => {
+    const near = (label, value) => nearest(lines, label, value, limit, outsideLabel);
+    const sessions = near(/Session\s*Count/, SESSIONS) || near(/Session\s*Count/, INTEGER);
+    return {
+        mgmtCpu: near(/Management\s*CPU/, CPU_PERCENT)?.[1],
+        dataCpu: near(/Data\s*Plane\s*CPU/, CPU_PERCENT)?.[1],
+        sessionCount: sessions?.[1].replace(/,/g, ''),
+        risk: near(/Risk\s*Factor/, RISK)?.[1]
+    };
+};
+
+// The size of "<date>.traffic.log" (not the .gz) in a file list, in GB. Explorer shows sizes in KB (1 KB = 1024 bytes).
+const FILE_SIZE = /(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(TB|GB|MB|KB|TiB|GiB|MiB|KiB)\b/i;
+const TO_GB = { TB: 1024, GB: 1, MB: 1 / 1024, KB: 1 / 1048576 };
+
+const parseFileSize = (lines, limit) => {
+    const label = /traffic\.?\s*log(?!\s*\.?\s*gz)/;
+    const match = nearest(lines, label, FILE_SIZE, limit, onSameRow) || nearest(lines, label, FILE_SIZE, limit);
+    if (!match) return { fileSize: undefined };
+    const gb = Number(match[1].replace(/,/g, '')) * TO_GB[match[2].toUpperCase().replace('I', '')];
+    return { fileSize: String(Number(gb.toFixed(2))) };
+};
+
+const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize };
+
+// The taskbar clock is in the bottom right corner of a full screenshot: "16:38".
+const CLOCK = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/;
+const parseClock = (lines) => {
+    const text = lines.map(words => words.map(w => w.text).join(' ')).join(' ');
+    const match = text.match(CLOCK);
+    if (!match) return { time: undefined };
+    let hour = Number(match[1]);
+    if (/\bPM\b/i.test(text) && hour < 12) hour += 12;
+    if (/\bAM\b/i.test(text) && hour === 12) hour = 0;
+    return { time: `${String(hour).padStart(2, '0')}:${match[2]}` };
+};
+
+const readClock = async (image) => {
+    const { width, height } = await sharp(image).metadata();
+    const left = Math.floor(width * 0.8);
+    const top = Math.floor(height * 0.92);
+    const crop = await sharp(image).flatten({ background: '#ffffff' })
+        .extract({ left, top, width: width - left, height: height - top }).png().toBuffer();
+    const readings = [];
+    for (const scale of [4, 6]) {
+        readings.push(parseClock(await readBoxes(crop, (width - left) * scale)));
+    }
+    return agree(readings);
+};
 
 // Keeps a value only when every reading that found it agrees.
 const agree = (readings) => {
@@ -150,6 +208,7 @@ const agree = (readings) => {
 };
 
 const readValues = async (image, kind) => {
+    if (kind === 'clock') return readClock(image);
     const readings = [];
     for (const width of WIDTHS) {
         readings.push(parsers[kind](await readBoxes(image, width), width * 0.3));
@@ -157,4 +216,7 @@ const readValues = async (image, kind) => {
     return agree(readings);
 };
 
-module.exports = { readValues, kinds: Object.keys(parsers), parseDashboard, parseCluster, agree };
+module.exports = {
+    readValues, kinds: [...Object.keys(parsers), 'clock'],
+    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseClock, agree
+};

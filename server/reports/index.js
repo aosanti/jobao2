@@ -8,7 +8,7 @@ const buildPdf = require('./pdf');
 const ocr = require('./ocr');
 
 const router = express.Router();
-const MAX_SECTIONS = 12; // Nutanix has 6 sections, Cacti 4
+const MAX_SECTIONS = 20; // Nutanix has 6 sections, Cacti 4, Firewall/IPS 14
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 12 * 1024 * 1024, fieldSize: 100 * 1024 } });
 
 const formats = {
@@ -53,6 +53,7 @@ router.post('/weekly/:format', upload.fields(imageFields), async (req, res) => {
     const valid = report && [report.title, report.subtitle, report.operationDate].every(v => isText(v, 500))
         && (report.style === undefined || report.style === 'banner')
         && (report.intro === undefined || isText(report.intro, 4000))
+        && (report.headline === undefined || isText(report.headline, 500))
         && Array.isArray(report.sections) && report.sections.length >= 1 && report.sections.length <= MAX_SECTIONS
         && report.sections.every(s => s && isText(s.heading, 500) && isText(s.text, 4000)
             && (s.caption === undefined || isText(s.caption, 500)));

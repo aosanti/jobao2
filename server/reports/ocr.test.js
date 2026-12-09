@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { parseDashboard, parseCluster, agree } = require('./ocr');
+const { parseDashboard, parseCluster, parseFirewall, parseFileSize, parseClock, agree } = require('./ocr');
 
 const word = (text, x0, x1, y0 = 10) => ({ text, bbox: { x0, y0, x1, y1: y0 + 10 } });
 // One piece of text per box, as PaddleOCR returns them.
@@ -53,6 +53,42 @@ test('reads the cluster table, preferring the value on the same row', () => {
 
     assert.deepEqual(parseCluster(lines, 600),
         { total: '328.55', used: '124.14', vmCount: '726', hostCount: undefined, aosVersion: '7.6.0.8' });
+});
+
+test('reads the firewall dashboard widgets', () => {
+    const lines = boxes(
+        word('System Resources', 10, 90, 10),
+        word('Management CPU', 10, 80, 40), word('7%', 200, 215, 40),
+        word('Data Plane CPU', 10, 80, 70), word('3%', 200, 215, 70),
+        word('Session Count', 10, 80, 100), word('12,345 / 4,999,998', 200, 300, 100),
+        word('ACC Risk Factor (Last 60 minutes)', 10, 200, 140), word('3.4', 20, 40, 170)
+    );
+
+    assert.deepEqual(parseFirewall(lines, 300),
+        { mgmtCpu: '7', dataCpu: '3', sessionCount: '12345', risk: '3.4' });
+});
+
+test('the 60 in "Last 60 minutes" is not the risk factor', () => {
+    const lines = boxes(word('ACC Risk Factor (Last 60 minutes)', 10, 200, 140));
+
+    assert.equal(parseFirewall(lines, 300).risk, undefined);
+});
+
+test('reads the size of the traffic log, not of the .gz, in GB', () => {
+    const lines = boxes(
+        word('2026_11_19.traffic.log.gz', 10, 120, 10), word('1.2 GB', 300, 340, 10),
+        word('2026_11_19.traffic.log', 10, 120, 40), word('12.34 GB', 300, 350, 40)
+    );
+    assert.deepEqual(parseFileSize(lines, 400), { fileSize: '12.34' });
+
+    const explorer = boxes(word('2026_11_19.traffic.log', 10, 120, 40), word('13,631,488 KB', 300, 380, 40));
+    assert.deepEqual(parseFileSize(explorer, 400), { fileSize: '13' });
+});
+
+test('reads the taskbar clock', () => {
+    assert.deepEqual(parseClock(boxes(word('16:38', 10, 40), word('1/12/2569', 10, 60, 30))), { time: '16:38' });
+    assert.deepEqual(parseClock(boxes(word('9:05 PM', 10, 40))), { time: '21:05' });
+    assert.deepEqual(parseClock(boxes(word('1/12/2569', 10, 60))), { time: undefined });
 });
 
 test('drops a value on which two readings disagree', () => {

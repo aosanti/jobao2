@@ -44,7 +44,7 @@ const usagePercent = (values: Values) => {
 };
 
 // `label` is the short name shown on this page; `caption` is the line under the picture (Cacti only).
-type Section = { heading: string; text: string; label?: string; caption?: string };
+type Section = { heading: string; text: string; label?: string; caption?: string; figure?: string };
 
 const CACTI_TITLE = 'ตรวจเช็ค Review Cacti log';
 const CACTI_INTRO = 'สรุปผลการตรวจเช็ค ไม่พบความผิดปกติ แสดงขั้นตอนผลการตรวจเช็คดังนี้';
@@ -76,6 +76,148 @@ const buildCactiSections = (date: string, buddhist: boolean): Section[] => {
       heading: '4. View User Log Result Failed เพื่อดูการ login ที่ผิดปกติ',
       text: `จากการวิเคราะห์ มีการ login เข้ามาจาก user ของระบบ failed หลายครั้งและไม่สามารถ login ได้ และทำการ export เป็น Cacti-View-User-Log-Fail_1_${day} ,  Cacti-View-User-Log-Fail_2_${day} ออกมา`,
       caption: 'รูปที่ 4 แสดง View User Log Result Failed'
+    }
+  ];
+};
+
+// --- Firewall/IPS ------------------------------------------------------------------------------------
+const FIREWALL_TITLE = 'ตรวจเช็คสถานการณ์ทำงานอุปกรณ์ ของระบบ Firewall/IPS';
+const FIREWALL_INTRO = 'สรุปการทดสอบตรวจเช็ค log\n\nขั้นตอนการตรวจเช็คดังนี้';
+
+const CLOCK_HINT = '(HH:MM อ่านจากนาฬิกามุมขวาล่างของรูป)';
+const FIREWALL_FIELDS: Record<number, { name: string; label: string }[]> = {
+  2: [{ name: 'dlStart', label: `เวลาเริ่ม download ${CLOCK_HINT}` }],
+  3: [{ name: 'dlEnd', label: `เวลาสิ้นสุด download ${CLOCK_HINT}` }],
+  4: [{ name: 'unzipStart', label: `เวลาเริ่ม unzip ${CLOCK_HINT}` }],
+  5: [{ name: 'unzipEnd', label: `เวลาสิ้นสุด unzip ${CLOCK_HINT}` }],
+  6: [
+    { name: 'mgmtCpu', label: 'Management CPU (%)' },
+    { name: 'dataCpu', label: 'Data Plane CPU (%)' },
+    { name: 'sessionCount', label: 'Session Count (จาก /4999998)' },
+    { name: 'risk', label: 'ACC Risk Factor' }
+  ],
+  11: [{ name: 'fileSize', label: 'ขนาด file (GB)' }]
+};
+// `map` renames the values the server returns to the field names of the section.
+const FIREWALL_OCR: Record<number, { kind: string; map?: Record<string, string> }> = {
+  2: { kind: 'clock', map: { time: 'dlStart' } },
+  3: { kind: 'clock', map: { time: 'dlEnd' } },
+  4: { kind: 'clock', map: { time: 'unzipStart' } },
+  5: { kind: 'clock', map: { time: 'unzipEnd' } },
+  6: { kind: 'firewall' },
+  11: { kind: 'filesize' }
+};
+
+// 2026_11_19 style, always in the Christian era (the names of the log files).
+const fileDate = (iso: string, daysBefore = 0) => {
+  const [d, m, y] = formatDate(iso, false, '-', daysBefore).split('-');
+  return `${y}_${m}_${d}`;
+};
+
+const minutesOf = (time?: string) => {
+  const match = /^\s*(\d{1,2})[:.](\d{2})\s*$/.exec(time ?? '');
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+// The time between two clock readings, past midnight included.
+const duration = (start?: string, end?: string) => {
+  const from = minutesOf(start);
+  const to = minutesOf(end);
+  if (from === null || to === null) return '...';
+  const minutes = (to - from + 1440) % 1440;
+  if (minutes === 0) return 'น้อยกว่า 1 นาที';
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return hours ? `${hours} ชั่วโมง${rest ? ` ${rest} นาที` : ''}` : `${rest} นาที`;
+};
+
+// Wording follows the procedure given for the Firewall/IPS review. Traffic.log files are of the day before
+// the report date, the other file names carry the report date.
+const buildFirewallSections = (values: Values, date: string): Section[] => {
+  const v = (name: string) => values[name]?.trim() || '...';
+  const t = fileDate(date);
+  const trafficLog = `${fileDate(date, 1)}.traffic.log`;
+  const threatFile = `PA1-5410_threat_${t}_last_calendar_day`;
+  return [
+    {
+      label: '1.Threat Log', figure: '1',
+      heading: '1.ตรวจเช็คความพร้อมใช้งานของ Threat Log file ที่ส่งมาจาก Filewall/IPS ปกติ', text: '',
+      caption: 'รูปที่ 1 Filewall/IPS ส่ง Threat Log มาที่ Server Log'
+    },
+    {
+      label: '2.Traffice Log', figure: '2',
+      heading: '2.ตรวจเช็คความพร้อมใช้งานของ Traffice Log file ที่ส่งมาจาก Filewall/IPS ปกติ', text: '',
+      caption: 'รูปที่ 2 Filewall/IPS ส่ง Traffice Log มาที่ Server Log'
+    },
+    {
+      label: '2.1 เริ่ม download', figure: '3',
+      heading: `2.1 จากรูปที่ 3, 3.1 ทดสอบ download สามารถ Download Traffice,Threat log  File : ${trafficLog}, ${threatFile}.csv.gz ออกมาได้ปกติเพื่อทำการทดสอบเปิด file`,
+      text: 'แสดงการเริ่ม download',
+      caption: 'รูปที่ 3 แสดงการเริ่ม download'
+    },
+    {
+      label: '2.2 สิ้นสุด download', figure: '3.1',
+      heading: `2.2 สิ้นสุด Download  Traffice  ใช้เวลา ${duration(values.dlStart, values.dlEnd)}`, text: '',
+      caption: 'รูปที่ 3.1 แสดงสิ้นสุด download'
+    },
+    {
+      label: '2.3 เริ่ม unzip', figure: '3.2',
+      heading: `2.3 แสดง เริ่ม unzip file ${trafficLog}.gz`, text: '',
+      caption: `รูปที่ 3.2 แสดง เริ่ม unzip file ${trafficLog}.gz`
+    },
+    {
+      label: '2.4 สิ้นสุด unzip', figure: '3.3',
+      heading: `2.4 สิ้นสุด unzip file ${trafficLog}.gz ใช้เวลา ${duration(values.unzipStart, values.unzipEnd)}`, text: '',
+      caption: `รูปที่ 3.3 แสดง สิ้นสุด unzip file ${trafficLog}.gz`
+    },
+    {
+      label: '3.Dashboard Firewall/IPS', figure: '4',
+      heading: '3.การตรวจเช็คสถานการณ์ทำงานภาพรวมจาก Dashboard Firewall/IPS',
+      text: `-login In Admin 4 session ปกติ
+- High Availability HA Active-passive (Local Active / Peer Passive) ทำงานปกติ
+- System Resources  ปกติ
+Management CPU ${v('mgmtCpu')}%
+Data Plane CPU ${v('dataCpu')}%
+Session Count ${v('sessionCount')}/4999998
+-ACC Risk Factor (Last 60 minutes) ${v('risk')} ปกติ`,
+      caption: 'รูปที่ 4 แสดงการตรวจเช็คสถานการณ์ทำงานภาพรวมจาก Dashboard Firewall/IPS'
+    },
+    {
+      label: '4.System Log (critical)', figure: '5',
+      heading: '4. ตรวจเช็ค System Log ดู ชนิดเหตุการณ์ ทีมี Severity critical ( severity eq critical ) มี  Received traditional password authentication for the user xxx but the related auth profile "cmu_az_ad_saml" is of type "SAML", please check the configure, or check this username for a potential attack  ระบบพบความพยายามล็อกอินที่ ไม่ตรงกับรูปแบบการยืนยันตัวตนที่ตั้งค่าไว้  โดยได้ตรวจเช็คจาก ผู้ดูแลมี การ กำหนดค่า SAML ไม่ตรงตาม',
+      text: 'System-Monitor',
+      caption: 'รูปที่ 5 ตรวจเช็ค System Log ดู ชนิดเหตุการณ์ ทีมี Severity critical'
+    },
+    {
+      label: '5.การเข้าถึงระบบของ user', figure: '6',
+      heading: `5.ตรวจสอบการเข้าถึงระบบ Firewall/IPS ของ user โดย ( description contains 'logged' ) เข้าถึงระบบปกติ และ Export File: System-Monitor_user_access_login_${t} ออกมา`, text: '',
+      caption: 'รูปที่ 6 แสดงการ ตรวจสอบการเข้าถึงระบบ Firewall/IPS ของ user'
+    },
+    {
+      label: '6.Traffic Monitor', figure: '7',
+      heading: `6.ตรวจสอบ Traffic Monitor มี Traffic ผ่าน Firewall/IPS ปกติ และ Export File: Traffice-log-${t} ออกมา`, text: '',
+      caption: 'รูปที่ 7 แสดงการตรวจสอบ Traffic Monitor'
+    },
+    {
+      label: '7.Threat-Monitor', figure: '8',
+      heading: `7. ตรวจสอบสถานการณ์วิเคราะห์ Threat-Monitor ระบบสามารถทำงานได้ปกติ drop ตาม signature  และ Export File: Threat-log-${t} ออกมา`, text: '',
+      caption: 'รูปที่ 8 แสดงการตรวจสอบสถานการณ์วิเคราะห์ Threat-Monitor'
+    },
+    {
+      label: '8.ขนาด file', figure: '9',
+      heading: `8. จากรูปที่ 9 ทำการตรวจเช็คขนาดของ file จากรูป file ${trafficLog} มีขนาด ${v('fileSize')} GB  มีขนาด file ปกติ`, text: '',
+      caption: 'รูปที่ 9 การตรวจเช็คขนาดของ file'
+    },
+    {
+      label: '9.ทดสอบเปิด traffic.log', figure: '10',
+      heading: '9.ทดสอบทำการทดสอบเปิด file เพื่อให้แน่ใจว่า file log สามารถใช้งานได้ปกติเมื่อเกิดเหตุ',
+      text: `- จากรูปที่ 10 ทดสอบเปิด file ${trafficLog}  สามารถเปิดมาใช้งานได้ปกติ (เปิดวันที่ ก่อนหน้า วันที่ตรวจสอบ 1 วัน เนื่องจาก file zip เสร็จแล้ว)`,
+      caption: `รูปที่ 10 แสดงการทดสอบเปิด file ${trafficLog}`
+    },
+    {
+      label: '10.ทดสอบเปิด threat', figure: '11',
+      heading: `10.จากรูปที่ 11 File : ${threatFile}  สามารถเปิดมาใช้งานได้ปกติ`, text: '',
+      caption: `รูปที่ 11 แสดงการทดสอบเปิด file : ${threatFile}.csv`
     }
   ];
 };
@@ -304,17 +446,21 @@ const openTodayFolder = () => { window.location.href = 'nccfolder:open'; };
 const SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
   + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FServer%20Team%2Fsanti%2FNutanix%2FReviewLog';
 
-const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?: boolean; kind?: 'nutanix' | 'cacti' }) => {
+const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?: boolean; kind?: 'nutanix' | 'cacti' | 'firewall' }) => {
   const cacti = kind === 'cacti';
-  const count = cacti ? 4 : 6;
+  const firewall = kind === 'firewall';
+  // Cacti and Firewall/IPS share the "banner" document: the first line of each text box is the heading.
+  const joined = cacti || firewall;
+  const count = cacti ? 4 : firewall ? 14 : 6;
   // Cacti has no numbers to read from the pictures.
-  const fieldsOf = (index: number) => (cacti ? undefined : FIELDS[index]);
-  const ocrKindOf = (index: number) => (cacti ? undefined : OCR_KIND[index]);
+  const fieldsOf = (index: number) => (firewall ? FIREWALL_FIELDS[index] : cacti ? undefined : FIELDS[index]);
+  const ocrOf = (index: number): { kind: string; map?: Record<string, string> } | undefined =>
+    firewall ? FIREWALL_OCR[index] : cacti || !OCR_KIND[index] ? undefined : { kind: OCR_KIND[index] };
 
   const [date, setDate] = useState(today);
   const [buddhist, setBuddhist] = useState(false);
-  const [title, setTitle] = useState(cacti ? CACTI_TITLE : DEFAULT_TITLE);
-  const [intro, setIntro] = useState(CACTI_INTRO);
+  const [title, setTitle] = useState(cacti ? CACTI_TITLE : firewall ? FIREWALL_TITLE : DEFAULT_TITLE);
+  const [intro, setIntro] = useState(firewall ? FIREWALL_INTRO : CACTI_INTRO);
   const [values, setValues] = useState<Values>({});
   const [images, setImages] = useState<(Image | null)[]>(Array(count).fill(null));
   const [editedTexts, setEditedTexts] = useState<Record<number, string>>({});
@@ -326,7 +472,11 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
 
   useEffect(() => () => imagesRef.current.forEach(image => image && URL.revokeObjectURL(image.url)), []);
 
-  const sections = cacti ? buildCactiSections(date || today(), buddhist) : buildSections(values, date || today(), buddhist);
+  const sections = cacti ? buildCactiSections(date || today(), buddhist)
+    : firewall ? buildFirewallSections(values, date || today())
+      : buildSections(values, date || today(), buddhist);
+  // The number printed in the document for the picture of section `index` (Firewall/IPS has 3.1, 3.2, 3.3).
+  const figureOf = (index: number) => sections[index]?.figure ?? String(index + 1);
 
   const setImage = (index: number, image: Image | null) => {
     setImages(current => {
@@ -353,17 +503,20 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       setImage(index, { file, url: URL.createObjectURL(file) });
       resetValues(index);
 
-      const ocrKind = ocrKindOf(index);
-      if (!ocrKind) return;
+      const ocr = ocrOf(index);
+      if (!ocr) return;
       setOcrStatus(current => ({ ...current, [index]: 'กำลังอ่านตัวเลขจากรูป...' }));
       const form = new FormData();
-      form.append('kind', ocrKind);
+      form.append('kind', ocr.kind);
       form.append('image', file, 'ocr.png');
       const res = await axios.post(`${API_URL}/ocr`, form, { headers: authHeaders() });
       if (version !== imageVersion.current[index]) return;
+      const read: Values = ocr.map
+        ? Object.fromEntries(Object.entries(res.data as Values).map(([key, value]) => [ocr.map![key] ?? key, value]))
+        : res.data;
       // Keep anything the user typed while the picture was being read.
-      setValues(current => ({ ...res.data, ...current }));
-      const found = Object.keys(res.data).length;
+      setValues(current => ({ ...read, ...current }));
+      const found = Object.keys(read).length;
       setOcrStatus(current => ({
         ...current,
         [index]: `อ่านค่าได้ ${found}/${fieldsOf(index)!.length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`
@@ -371,7 +524,7 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
     } catch (error: any) {
       if (version !== imageVersion.current[index]) return;
       setOcrStatus(current => ({ ...current, [index]: '' }));
-      alert(`รูปที่ ${index + 1}: ${await errorMessage(error)}`);
+      alert(`รูปที่ ${figureOf(index)}: ${await errorMessage(error)}`);
     }
   };
 
@@ -394,20 +547,21 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       return;
     }
     const finalSections = sections.map((s, i) => {
-      if (!cacti) return { heading: s.heading, text: editedTexts[i] ?? s.text };
+      if (!joined) return { heading: s.heading, text: editedTexts[i] ?? s.text };
       const [heading, ...rest] = (editedTexts[i] ?? joinSection(s)).split('\n');
       return { heading, text: rest.join('\n').trim(), caption: s.caption };
     });
-    const missing = images.flatMap((image, i) => (image ? [] : [i + 1]));
+    const missing = images.flatMap((image, i) => (image ? [] : [figureOf(i)]));
     const warnings = [
       missing.length ? `ยังไม่ได้แนบรูปที่ ${missing.join(', ')}` : '',
-      finalSections.some(s => s.text.includes('...')) ? 'ยังกรอกตัวเลขไม่ครบ' : ''
+      finalSections.some(s => `${s.heading}${s.text}`.includes('...')) ? 'ยังกรอกตัวเลขหรือเวลาไม่ครบ' : ''
     ].filter(Boolean);
     if (warnings.length && !confirm(`${warnings.join('\n')}\nต้องการสร้างเอกสารต่อหรือไม่?`)) return;
     // Before the request: browsers only open a program or a Save dialog shortly after a click.
     if (showNccMail) openTodayFolder();
     // The file name always carries the current date in the Christian era, whatever the document shows.
-    const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log' : 'C_NET_Nutanix-Log_Status_and_Review';
+    const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log'
+      : firewall ? 'C_NET_ตรวจเช็ค-Review-Firewall-IPS' : 'C_NET_Nutanix-Log_Status_and_Review';
     const fileName = `${baseName}_${formatDate(today(), false, '-')}.${format}`;
     let target: any = null;
     if (cacti) {
@@ -423,7 +577,8 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       title,
       subtitle: 'ประจำสัปดาห์',
       operationDate: formatDate(date, buddhist),
-      ...(cacti ? { style: 'banner', intro } : {}),
+      ...(joined ? { style: 'banner', intro } : {}),
+      ...(firewall ? { headline: `${title} ประจำสัปดาห์ ตรงกับวันที่ ${formatDate(date, buddhist)}` } : {}),
       sections: finalSections
     }));
     images.forEach((image, i) => image && form.append(`image${i}`, image.file, `image${i}`));
@@ -473,10 +628,10 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
               <option value="be">พ.ศ.</option>
             </select>
           </div>
-          {cacti && (
+          {joined && (
             <div className="input-field full-width">
-              <label>สรุปผล (ข้อความก่อนข้อ 1)</label>
-              <input type="text" value={intro} onChange={e => setIntro(e.target.value)} />
+              <label>ข้อความก่อนข้อ 1 (แก้ไขได้)</label>
+              <textarea rows={firewall ? 3 : 2} value={intro} onChange={e => setIntro(e.target.value)} />
             </div>
           )}
         </div>
@@ -486,25 +641,25 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
       {cacti && <CactiFolderPanel />}
 
       {sections.map((section, index) => (
-        <div className="add-contact" key={section.heading} onPaste={e => handlePaste(index, e)}>
+        <div className="add-contact" key={index} onPaste={e => handlePaste(index, e)}>
           {/* The NccMail step is number 1 on this page only; the document keeps its own numbering. */}
           <h2>{section.label ?? (showNccMail ? section.heading.replace(/^\d+/, String(index + 2)) : section.heading)}</h2>
 
           <div className="report-image" tabIndex={0}>
             {images[index] ? (
               <>
-                <img src={images[index]!.url} alt={`รูปที่ ${index + 1}`} />
+                <img src={images[index]!.url} alt={`รูปที่ ${figureOf(index)}`} />
                 <button type="button" className="logout-btn" onClick={() => removeImage(index)}>
                   <X size={16} /> ลบรูป
                 </button>
               </>
             ) : (
-              <p>รูปที่ {index + 1}: เลือกไฟล์ หรือคลิกในกรอบนี้แล้วกด Ctrl+V เพื่อวางภาพหน้าจอ</p>
+              <p>รูปที่ {figureOf(index)}: เลือกไฟล์ หรือคลิกในกรอบนี้แล้วกด Ctrl+V เพื่อวางภาพหน้าจอ</p>
             )}
             <input
               type="file"
               accept="image/*"
-              aria-label={`เลือกรูปที่ ${index + 1}`}
+              aria-label={`เลือกรูปที่ ${figureOf(index)}`}
               onChange={e => {
                 const file = e.target.files?.[0];
                 if (file) addImage(index, file);
@@ -531,10 +686,10 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
           )}
 
           <div className="input-field">
-            <label>{cacti ? 'ข้อความในเอกสาร — บรรทัดแรกคือหัวข้อ (แก้ไขได้)' : 'ข้อความในเอกสาร (แก้ไขได้)'}</label>
+            <label>{joined ? 'ข้อความในเอกสาร — บรรทัดแรกคือหัวข้อ (แก้ไขได้)' : 'ข้อความในเอกสาร (แก้ไขได้)'}</label>
             <textarea
-              rows={cacti ? 4 : 3}
-              value={editedTexts[index] ?? (cacti ? joinSection(section) : section.text)}
+              rows={joined ? 5 : 3}
+              value={editedTexts[index] ?? (joined ? joinSection(section) : section.text)}
               onChange={e => setEditedTexts({ ...editedTexts, [index]: e.target.value })}
             />
           </div>
