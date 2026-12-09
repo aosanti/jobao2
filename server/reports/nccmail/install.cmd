@@ -53,6 +53,23 @@ try {
     $folder = [IO.Path]::Combine($root, "$year", ('{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $year))
     New-Item -ItemType Directory -Path $folder -Force | Out-Null
     if (-not (Test-Path -LiteralPath $folder)) { throw "Could not create $folder" }
+
+    # One blank page, so that the placeholder opens in any PDF viewer; replace it with the exported log.
+    $objects = '<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]>>'
+    $pdf = "%PDF-1.4`n"
+    $offsets = foreach ($i in 0..2) { $pdf.Length; $pdf += "$($i + 1) 0 obj`n$($objects[$i])`nendobj`n" }
+    $xref = $pdf.Length
+    $pdf += "xref`n0 4`n0000000000 65535 f `n"
+    foreach ($offset in $offsets) { $pdf += ("{0:0000000000} 00000 n `n" -f $offset) }
+    $pdf += "trailer`n<</Size 4/Root 1 0 R>>`nstartxref`n$xref`n%%EOF`n"
+    $blank = [Text.Encoding]::ASCII.GetBytes($pdf)
+
+    # The files of today's review. A file that is already there is never replaced.
+    $date = '{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year
+    foreach ($name in 'Cacti-Log_System', 'Cacti-user-login-History_1', 'Cacti-user-login-History_2', 'Cacti-View-User-Log-Fail_1', 'Cacti-View-User-Log-Fail_2') {
+        $file = Join-Path $folder "${name}_$date.pdf"
+        if (-not (Test-Path -LiteralPath $file)) { [IO.File]::WriteAllBytes($file, $blank) }
+    }
     Start-Process explorer.exe -ArgumentList "`"$folder`""
 }
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Cacti folder', 16) }

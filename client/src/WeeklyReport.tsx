@@ -452,6 +452,8 @@ const CactiFolderPanel = () => (
     <p className="report-note">
       สร้าง Folder วันนี้ ({formatDate(today(), true, '-')}) ในเครื่อง PC ที่เปิดเว็บนี้ แล้วเปิดขึ้นมา
       ที่ E:\DATA-Server_ AO\ISO-271001\Cacit\Review-log\{formatDate(today(), true, '-').slice(-4)}
+      พร้อมสร้างไฟล์ PDF เปล่า 5 ไฟล์ไว้ให้ ({formatDate(today(), false, '-')}) ได้แก่ Cacti-Log_System, Cacti-user-login-History_1, _2,
+      Cacti-View-User-Log-Fail_1, _2 (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
     </p>
     <div className="report-actions">
       <button type="button" className="add-btn" onClick={() => { window.location.href = 'cactifolder:open'; }}>
