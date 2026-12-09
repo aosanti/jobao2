@@ -233,6 +233,11 @@ const downloadInstaller = async () => {
   }
 };
 
+const CACTI_URL = 'https://cacti-mk1.network.cmu.ac.th/';
+// The Review-log folder on SharePoint, without the sharing token of the original link (this source is public).
+const CACTI_SHAREPOINT_URL = 'https://o365cmu.sharepoint.com/sites/networkteam/Shared%20Documents/Forms/AllItems.aspx'
+  + '?id=%2Fsites%2Fnetworkteam%2FShared%20Documents%2FServer%20Team%2Fsanti%2FCacti%2FReview-log';
+
 // Creates today's Cacti review folder (Buddhist year) on the user's PC and opens it.
 const CactiFolderPanel = () => (
   <div className="add-contact">
@@ -244,6 +249,15 @@ const CactiFolderPanel = () => (
     <div className="report-actions">
       <button type="button" className="add-btn" onClick={() => { window.location.href = 'cactifolder:open'; }}>
         <FolderOpen size={16} /> สร้าง Folder วันนี้ และเปิด
+      </button>
+      <button type="button" className="add-btn" onClick={() => { window.location.href = 'cactiroot:open'; }}>
+        <FolderOpen size={16} /> เปิด Folder Review-log
+      </button>
+      <button type="button" className="add-btn" onClick={() => window.open(CACTI_SHAREPOINT_URL, '_blank', 'noopener')}>
+        <ExternalLink size={16} /> เปิด SharePoint
+      </button>
+      <button type="button" className="add-btn" onClick={() => window.open(CACTI_URL, '_blank', 'noopener')}>
+        <ExternalLink size={16} /> เปิด Cacti
       </button>
       <button type="button" className="add-btn" onClick={downloadInstaller}>
         <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
