@@ -331,32 +331,53 @@ const forgetCactiRootFolder = async () => {
   try { await request((await handleStore()).delete(HANDLE_KEY)); } catch (e) {}
 };
 
-// Creates today's folder and opens the Save dialog in it. Returns null when the browser cannot do that
-// (the file is then downloaded as usual). Throws AbortError when the user cancels.
-const chooseCactiTarget = async (fileName: string, mime: string, extension: string): Promise<any> => {
-  const w = window as any;
-  if (!w.showDirectoryPicker || !w.showSaveFilePicker) return null;
+// Today's folder, <Review-log>\<BE year>\<dd-MM-BE year>: the one the "สร้าง Folder วันนี้" button makes.
+// Created here too when it is not there yet. Returns null when the browser cannot write to folders (the file
+// is then downloaded as usual). Throws AbortError when the user cancels.
+const cactiTodayFolder = async (): Promise<any> => {
+  if (!(window as any).showDirectoryPicker) return null;
   try {
     const root = await cactiRootFolder();
     const [day, month, year] = formatDate(today(), true, '-').split('-');
     const yearFolder = await root.getDirectoryHandle(year, { create: true });
-    const dayFolder = await yearFolder.getDirectoryHandle(`${day}-${month}-${year}`, { create: true });
-    return await w.showSaveFilePicker({
-      suggestedName: fileName,
-      startIn: dayFolder,
-      types: [{ description: extension.toUpperCase(), accept: { [mime]: [`.${extension}`] } }]
-    });
+    return await yearFolder.getDirectoryHandle(`${day}-${month}-${year}`, { create: true });
   } catch (error: any) {
     if (error?.name === 'AbortError') throw error;
     await forgetCactiRootFolder();
-    alert(`บันทึกลง Folder วันนี้ไม่ได้ (${error?.message || error}) ระบบจะดาวน์โหลดไฟล์ตามปกติ\nครั้งต่อไปให้เลือก Folder Review-log ใหม่`);
+    alert(`เข้า Folder วันนี้ไม่ได้ (${error?.message || error}) ระบบจะดาวน์โหลดไฟล์ตามปกติ\nครั้งต่อไปให้เลือก Folder Review-log ใหม่`);
     return null;
   }
 };
 
-const MIME: Record<string, string> = {
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  pdf: 'application/pdf'
+// Writes the file into the folder. A name that is already there gets _2, _3 ... so nothing is overwritten.
+const saveInFolder = async (folder: any, name: string, data: Blob): Promise<string> => {
+  const dot = name.lastIndexOf('.');
+  let candidate = name;
+  for (let n = 2; ; n++) {
+    try {
+      await folder.getFileHandle(candidate);
+    } catch (error: any) {
+      if (error?.name === 'NotFoundError') break;
+      throw error;
+    }
+    candidate = `${name.slice(0, dot)}_${n}${name.slice(dot)}`;
+  }
+  const handle = await folder.getFileHandle(candidate, { create: true });
+  const writable = await handle.createWritable();
+  await writable.write(data);
+  await writable.close();
+  return candidate;
+};
+
+const downloadBlob = (data: Blob, name: string) => {
+  const url = URL.createObjectURL(data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 const downloadInstaller = async () => {
@@ -589,12 +610,13 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
     const baseName = cacti ? 'C_NET_ตรวจเช็ค-Review-Cacti-log'
       : firewall ? 'C_NET_ตรวจเช็ค-Review-Firewall-IPS' : 'C_NET_Nutanix-Log_Status_and_Review';
     const fileName = `${baseName}_${formatDate(today(), false, '-')}.${format}`;
-    let target: any = null;
+    // Cacti: the file is saved straight into today's folder (the one made by the "สร้าง Folder วันนี้" button).
+    let folder: any = null;
     if (cacti) {
       try {
-        target = await chooseCactiTarget(fileName, MIME[format], format);
+        folder = await cactiTodayFolder();
       } catch (error) {
-        return; // the user closed a dialog
+        return; // the user closed the folder dialog
       }
     }
 
@@ -612,21 +634,16 @@ const WeeklyReport = ({ showNccMail = false, kind = 'nutanix' }: { showNccMail?:
     setCreating(format);
     try {
       const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
-      if (target) {
-        const writable = await target.createWritable();
-        await writable.write(res.data);
-        await writable.close();
-        alert(`บันทึกไฟล์แล้ว: ${target.name}`);
-        return;
+      if (folder) {
+        try {
+          const saved = await saveInFolder(folder, fileName, res.data);
+          alert(`บันทึกไฟล์แล้วใน Folder วันนี้: ${saved}`);
+          return;
+        } catch (error: any) {
+          alert(`บันทึกลง Folder ไม่สำเร็จ (${error?.message || error}) ระบบจะดาวน์โหลดไฟล์ตามปกติ`);
+        }
       }
-      const url = URL.createObjectURL(res.data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = fileName;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadBlob(res.data, fileName);
     } catch (error: any) {
       alert(`สร้างเอกสารไม่สำเร็จ: ${await errorMessage(error)}`);
     } finally {
