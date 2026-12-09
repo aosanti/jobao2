@@ -1,0 +1,388 @@
+import React, { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
+import { Download, FolderOpen, Play, X } from 'lucide-react';
+
+const API_URL = '/api/reports';
+const EXPORT_DAYS = 16; // the export range includes both the first and the last day
+
+type Values = Record<string, string>;
+type Image = { file: Blob; url: string };
+
+const DEFAULT_TITLE = 'ตรวจสอบสถานะการทำงานของระบบ Nutanix Cluster เครื่องให้บริการเครื่องแม่ข่ายเสมือน';
+
+const FIELDS: Record<number, { name: string; label: string }[]> = {
+  0: [
+    { name: 'cpu', label: 'CPU Usage (%)' },
+    { name: 'memory', label: 'Memory Usage (%)' }
+  ],
+  1: [
+    { name: 'total', label: 'Total (TiB)' },
+    { name: 'used', label: 'Used (TiB)' },
+    { name: 'vmCount', label: 'VM Count' },
+    { name: 'hostCount', label: 'Host Count' },
+    { name: 'aosVersion', label: 'AOS Version' }
+  ]
+};
+const OCR_KIND: Record<number, string> = { 0: 'dashboard', 1: 'cluster' };
+
+const today = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+
+const formatDate = (iso: string, buddhist: boolean, separator = '/', daysBefore = 0) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d - daysBefore));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return [pad(date.getUTCDate()), pad(date.getUTCMonth() + 1), date.getUTCFullYear() + (buddhist ? 543 : 0)].join(separator);
+};
+
+const usagePercent = (values: Values) => {
+  const total = Number(values.total);
+  const used = Number(values.used);
+  return total > 0 && values.used && used >= 0 ? ((used / total) * 100).toFixed(2) : '';
+};
+
+const buildSections = (values: Values, date: string, buddhist: boolean) => {
+  const v = (name: string) => values[name]?.trim() || '...';
+  const range = `${formatDate(date, buddhist, '/', EXPORT_DAYS - 1)} – ${formatDate(date, buddhist)}`;
+  const fileDate = formatDate(date, buddhist, '-');
+  return [
+    {
+      heading: '1.ตรวจเช็ค Main Dashboard status',
+      text: `CPU Usage: ${v('cpu')}% , Memory Usage: ${v('memory')}%`
+    },
+    {
+      heading: '2.ตรวจเช็ค Summary Cluster Nutanix-2025',
+      text: `Total: ${v('total')} TiB , Used: ${v('used')} TiB คิดเป็น Usage ${usagePercent(values) || '...'}% มีการใช้งานปกติ VM Count: ${v('vmCount')} , Host Count: ${v('hostCount')} , AOS Version: ${v('aosVersion')}`
+    },
+    {
+      heading: '3.การตรวจเช็ค Summary Alerts',
+      text: `ไม่พบผิดปกติ และทำการ Export ${range}\nFile Name: Alerts_log_${fileDate}`
+    },
+    {
+      heading: '4.ตรวจสอบ Events Log System',
+      text: `มีการใช้งานปกติ และทำการ Export file ${range}\nFile Name: Events-LogSystem_log_${fileDate}`
+    },
+    {
+      heading: '5.ตรวจสอบ Event user access',
+      text: `user มีการใช้งานปกติโดยมี userใช้งานมี authorization และ user admin ระบบ เข้ามาผ่าน IP Address เครือข่ายที่กำหนดไว้จริง และทำการ Export file ${range}\nFile Name: Events-User_Access_log_${fileDate}`
+    },
+    {
+      heading: '6.ตรวจเช็ค Audits Log',
+      text: `การทำงานปกติ และทำการ Export file ${range}\nFile Name: Audit_log_${fileDate}`
+    }
+  ];
+};
+
+const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const url = URL.createObjectURL(blob);
+  const image = new window.Image();
+  image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
+  image.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Invalid image')); };
+  image.src = url;
+});
+
+const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
+  canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Cannot convert image'))), 'image/png'));
+
+const drawImage = (image: HTMLImageElement, scale: number) => {
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(image.naturalWidth * scale);
+  canvas.height = Math.round(image.naturalHeight * scale);
+  const context = canvas.getContext('2d')!;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+  return { canvas, context };
+};
+
+const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('sftp_token')}` });
+
+const errorMessage = async (error: any) => {
+  if (error.response?.status === 401 || error.response?.status === 403) return 'หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบใหม่';
+  try {
+    const data = error.response?.data;
+    const body = data instanceof Blob ? JSON.parse(await data.text()) : data;
+    if (body?.message) return body.message;
+  } catch (e) {}
+  return error.message;
+};
+
+// A web page cannot start programs by itself: the installer registers the "nccmail:" link on the user's PC.
+const NccMailPanel = () => {
+  const downloadInstaller = async () => {
+    try {
+      const res = await axios.get(`${API_URL}/nccmail/installer`, { headers: authHeaders(), responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Install-NccMail.cmd';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      alert(`ดาวน์โหลดไม่สำเร็จ: ${await errorMessage(error)}`);
+    }
+  };
+
+  return (
+    <div className="add-contact">
+      <h2>1.Run NccMail.ps1 (สร้าง Folder บันทึกเมล NCC Check จาก Outlook)</h2>
+      <p className="report-note">
+        ทำงานบนเครื่อง PC ที่เปิดเว็บนี้ ใช้ Outlook (classic) ของผู้ใช้ที่ login อยู่
+        ครั้งแรกของแต่ละเครื่อง ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก (ไม่ต้อง Run as administrator)
+      </p>
+      <div className="report-actions">
+        <button type="button" className="add-btn" onClick={() => { window.location.href = 'nccmail:run'; }}>
+          <Play size={16} /> Run NccMail.ps1
+        </button>
+        <button type="button" className="add-btn" onClick={downloadInstaller}>
+          <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
+        </button>
+      </div>
+      <p className="report-note">
+        ถ้าเบราว์เซอร์ถามว่าจะเปิดแอปหรือไม่ ให้กดอนุญาต ถ้ากด Run แล้วไม่มีอะไรเกิดขึ้น แสดงว่าเครื่องนี้ยังไม่ได้ติดตั้ง
+      </p>
+    </div>
+  );
+};
+
+// Opens the folder NccMail.ps1 created today, on the user's PC.
+const openTodayFolder = () => { window.location.href = 'nccfolder:open'; };
+
+const WeeklyReport = ({ showNccMail = false }: { showNccMail?: boolean }) => {
+  const [date, setDate] = useState(today);
+  const [buddhist, setBuddhist] = useState(false);
+  const [title, setTitle] = useState(DEFAULT_TITLE);
+  const [values, setValues] = useState<Values>({});
+  const [images, setImages] = useState<(Image | null)[]>(Array(6).fill(null));
+  const [editedTexts, setEditedTexts] = useState<Record<number, string>>({});
+  const [ocrStatus, setOcrStatus] = useState<Record<number, string>>({});
+  const [creating, setCreating] = useState('');
+  const imageVersion = useRef<number[]>(Array(6).fill(0));
+  const imagesRef = useRef(images);
+  imagesRef.current = images;
+
+  useEffect(() => () => imagesRef.current.forEach(image => image && URL.revokeObjectURL(image.url)), []);
+
+  const sections = buildSections(values, date || today(), buddhist);
+
+  const setImage = (index: number, image: Image | null) => {
+    setImages(current => {
+      const previous = current[index];
+      if (previous) URL.revokeObjectURL(previous.url);
+      return current.map((item, i) => (i === index ? image : item));
+    });
+  };
+
+  // Clears the values taken from the previous picture so they cannot end up in the new report.
+  const resetValues = (index: number) => {
+    const names = FIELDS[index]?.map(f => f.name);
+    if (names) setValues(current => Object.fromEntries(Object.entries(current).filter(([key]) => !names.includes(key))));
+    setOcrStatus(current => ({ ...current, [index]: '' }));
+  };
+
+  const addImage = async (index: number, source: File) => {
+    const version = ++imageVersion.current[index];
+    try {
+      const element = await loadImage(source);
+      const supported = source.type === 'image/png' || source.type === 'image/jpeg';
+      const file = supported ? source : await toPng(drawImage(element, 1).canvas);
+      if (version !== imageVersion.current[index]) return;
+      setImage(index, { file, url: URL.createObjectURL(file) });
+      resetValues(index);
+
+      if (!OCR_KIND[index]) return;
+      setOcrStatus(current => ({ ...current, [index]: 'กำลังอ่านตัวเลขจากรูป...' }));
+      const form = new FormData();
+      form.append('kind', OCR_KIND[index]);
+      form.append('image', file, 'ocr.png');
+      const res = await axios.post(`${API_URL}/ocr`, form, { headers: authHeaders() });
+      if (version !== imageVersion.current[index]) return;
+      // Keep anything the user typed while the picture was being read.
+      setValues(current => ({ ...res.data, ...current }));
+      const found = Object.keys(res.data).length;
+      setOcrStatus(current => ({
+        ...current,
+        [index]: `อ่านค่าได้ ${found}/${FIELDS[index].length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`
+      }));
+    } catch (error: any) {
+      if (version !== imageVersion.current[index]) return;
+      setOcrStatus(current => ({ ...current, [index]: '' }));
+      alert(`รูปที่ ${index + 1}: ${await errorMessage(error)}`);
+    }
+  };
+
+  const removeImage = (index: number) => {
+    imageVersion.current[index]++;
+    setImage(index, null);
+    resetValues(index);
+  };
+
+  const handlePaste = (index: number, event: React.ClipboardEvent) => {
+    const file = Array.from(event.clipboardData.files).find(f => f.type.startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    addImage(index, file);
+  };
+
+  const createDocument = async (format: 'docx' | 'pdf') => {
+    if (!date) {
+      alert('กรุณาเลือกวันที่ดำเนินการ');
+      return;
+    }
+    const finalSections = sections.map((s, i) => ({ heading: s.heading, text: editedTexts[i] ?? s.text }));
+    const missing = images.flatMap((image, i) => (image ? [] : [i + 1]));
+    const warnings = [
+      missing.length ? `ยังไม่ได้แนบรูปที่ ${missing.join(', ')}` : '',
+      finalSections.some(s => s.text.includes('...')) ? 'ยังกรอกตัวเลขไม่ครบ' : ''
+    ].filter(Boolean);
+    if (warnings.length && !confirm(`${warnings.join('\n')}\nต้องการสร้างเอกสารต่อหรือไม่?`)) return;
+    // Before the request: browsers only open a program shortly after a click.
+    if (showNccMail) openTodayFolder();
+
+    const form = new FormData();
+    form.append('report', JSON.stringify({
+      title,
+      subtitle: 'ประจำสัปดาห์',
+      operationDate: formatDate(date, buddhist),
+      sections: finalSections
+    }));
+    images.forEach((image, i) => image && form.append(`image${i}`, image.file, `image${i}`));
+
+    setCreating(format);
+    try {
+      const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const link = document.createElement('a');
+      link.href = url;
+      // The file name always carries the current date in the Christian era, whatever the document shows.
+      link.download = `C_NET_Nutanix-Log_Status_and_Review_${formatDate(today(), false, '-')}.${format}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error: any) {
+      alert(`สร้างเอกสารไม่สำเร็จ: ${await errorMessage(error)}`);
+    } finally {
+      setCreating('');
+    }
+  };
+
+  return (
+    <main className="report-page">
+      <div className="add-contact">
+        <h2>ข้อมูลเอกสาร</h2>
+        <div className="form-grid">
+          <div className="input-field full-width">
+            <label>ชื่อเรื่อง</label>
+            <input type="text" value={title} onChange={e => setTitle(e.target.value)} />
+          </div>
+          <div className="input-field">
+            <label>วันที่ดำเนินการ</label>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} />
+          </div>
+          <div className="input-field">
+            <label>รูปแบบปีในเอกสาร</label>
+            <select value={buddhist ? 'be' : 'ce'} onChange={e => setBuddhist(e.target.value === 'be')}>
+              <option value="ce">ค.ศ.</option>
+              <option value="be">พ.ศ.</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {showNccMail && <NccMailPanel />}
+
+      {sections.map((section, index) => (
+        <div className="add-contact" key={section.heading} onPaste={e => handlePaste(index, e)}>
+          {/* The NccMail step is number 1 on this page only; the document keeps its own numbering. */}
+          <h2>{showNccMail ? section.heading.replace(/^\d+/, String(index + 2)) : section.heading}</h2>
+
+          <div className="report-image" tabIndex={0}>
+            {images[index] ? (
+              <>
+                <img src={images[index]!.url} alt={`รูปที่ ${index + 1}`} />
+                <button type="button" className="logout-btn" onClick={() => removeImage(index)}>
+                  <X size={16} /> ลบรูป
+                </button>
+              </>
+            ) : (
+              <p>รูปที่ {index + 1}: เลือกไฟล์ หรือคลิกในกรอบนี้แล้วกด Ctrl+V เพื่อวางภาพหน้าจอ</p>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              aria-label={`เลือกรูปที่ ${index + 1}`}
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (file) addImage(index, file);
+                e.target.value = '';
+              }}
+            />
+          </div>
+
+          {ocrStatus[index] && <p className="report-note">{ocrStatus[index]}</p>}
+
+          {FIELDS[index] && (
+            <div className="form-grid">
+              {FIELDS[index].map(field => (
+                <div className="input-field" key={field.name}>
+                  <label>{field.label}</label>
+                  <input
+                    type="text"
+                    value={values[field.name] ?? ''}
+                    onChange={e => setValues({ ...values, [field.name]: e.target.value })}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="input-field">
+            <label>ข้อความในเอกสาร (แก้ไขได้)</label>
+            <textarea
+              rows={3}
+              value={editedTexts[index] ?? section.text}
+              onChange={e => setEditedTexts({ ...editedTexts, [index]: e.target.value })}
+            />
+          </div>
+          {editedTexts[index] !== undefined && (
+            <p className="report-note">
+              ข้อความนี้ถูกแก้ไขเอง จะไม่อัปเดตตามวันที่และตัวเลขอัตโนมัติ{' '}
+              <button
+                type="button"
+                className="report-link"
+                onClick={() => setEditedTexts(current => {
+                  const next = { ...current };
+                  delete next[index];
+                  return next;
+                })}
+              >
+                คืนค่าอัตโนมัติ
+              </button>
+            </p>
+          )}
+        </div>
+      ))}
+
+      <div className="report-actions">
+        <button type="button" className="add-btn" disabled={!!creating} onClick={() => createDocument('docx')}>
+          <Download size={16} /> {creating === 'docx' ? 'กำลังสร้าง...' : 'ดาวน์โหลด DOCX'}
+        </button>
+        <button type="button" className="add-btn" disabled={!!creating} onClick={() => createDocument('pdf')}>
+          <Download size={16} /> {creating === 'pdf' ? 'กำลังสร้าง...' : 'ดาวน์โหลด PDF'}
+        </button>
+        {showNccMail && (
+          <button type="button" className="add-btn" onClick={openTodayFolder}>
+            <FolderOpen size={16} /> เปิด Folder วันนี้
+          </button>
+        )}
+      </div>
+    </main>
+  );
+};
+
+export default WeeklyReport;

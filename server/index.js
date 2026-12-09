@@ -159,6 +159,9 @@ const isAdmin = (req, res, next) => {
     next();
 };
 
+// Review access log reports (docx / pdf)
+app.use('/api/reports', authenticateToken, require('./reports'));
+
 // Get Users (Admin only)
 app.get('/api/users', authenticateToken, isAdmin, (req, res) => {
     const data = readData();

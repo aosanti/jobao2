@@ -26,8 +26,10 @@ import {
   Database,
   RotateCcw,
   ClipboardList,
-  ArrowRight
+  ArrowRight,
+  CalendarDays
 } from 'lucide-react';
+import WeeklyReport from './WeeklyReport';
 import './App.css';
 
 const API_URL = '/api';
@@ -112,7 +114,7 @@ const Login = () => {
           <div style={{ background: '#eff6ff', width: '60px', height: '60px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 1rem' }}>
             <Shield size={32} color="#2563eb" />
           </div>
-          <h1>SFTP Web Manager</h1>
+          <h1>Work Management</h1>
           <p style={{ color: '#64748b', fontSize: '0.9rem' }}>ระบบจัดการเอกสารภายใน</p>
         </div>
         
@@ -151,7 +153,7 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'transfer'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'accessLog' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig'>('home');
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
@@ -420,12 +422,35 @@ const Dashboard = () => {
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : activeView === 'home' ? 'SFTP Manager' : 'Transfer file'}
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', accessLog: 'Review access log', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log' }[activeView]}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {!showAdminPanel && activeView === 'transfer' && (
+          {showAdminPanel && (
+            <button
+              className="logout-btn"
+              onClick={() => {
+                setShowAdminPanel(false);
+                setActiveView('home');
+              }}
+            >
+              <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> หน้า Home
+            </button>
+          )}
+          {!showAdminPanel && activeView !== 'home' && activeView !== 'transfer' && (
+            <button
+              className="logout-btn"
+              onClick={() => setActiveView(
+                activeView === 'weekly' ? 'accessLog' :
+                  activeView === 'nutanixReview' || activeView === 'cactiReview' ? 'weekly' :
+                    activeView === 'weeklyConfig' ? 'nutanixReview' : 'cactiReview'
+              )}
+            >
+              <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
+            </button>
+          )}
+          {!showAdminPanel && activeView !== 'home' && (
             <button className="logout-btn" onClick={() => setActiveView('home')}>
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> หน้า Home
             </button>
@@ -615,16 +640,104 @@ const Dashboard = () => {
               <span className="management-status">เร็วๆ นี้</span>
             </article>
 
-            <article className="management-card">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('accessLog')}
+            >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
               <span className="management-card-content">
                 <strong>Review access log</strong>
                 <span>ตรวจสอบประวัติการเข้าถึงระบบ</span>
               </span>
-              <span className="management-status">เร็วๆ นี้</span>
-            </article>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
           </div>
         </main>
+      ) : activeView === 'accessLog' ? (
+        <main className="home-page">
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('weekly')}
+            >
+              <span className="management-icon access-log-icon"><CalendarDays size={24} /></span>
+              <span className="management-card-content">
+                <strong>ประจำสัปดาห์</strong>
+                <span>ตรวจสอบสถานะระบบ Nutanix Cluster และสร้างเอกสาร DOCX / PDF</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
+        </main>
+      ) : activeView === 'weekly' ? (
+        <main className="home-page">
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('nutanixReview')}
+            >
+              <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
+              <span className="management-card-content">
+                <strong>Nutanix-Review log</strong>
+                <span>เมนูตรวจสอบและกำหนดค่ารายงาน Nutanix</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('cactiReview')}
+            >
+              <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
+              <span className="management-card-content">
+                <strong>Cacti-Review log</strong>
+                <span>เมนูตรวจสอบและกำหนดค่ารายงาน Cacti</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
+        </main>
+      ) : activeView === 'nutanixReview' ? (
+        <main className="home-page">
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('weeklyConfig')}
+            >
+              <span className="management-icon access-log-icon"><FileText size={24} /></span>
+              <span className="management-card-content">
+                <strong>กำหนดค่า-Nutanix-Review log</strong>
+                <span>กำหนดข้อมูลและสร้างรายงานตรวจสอบ Nutanix</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
+        </main>
+      ) : activeView === 'cactiReview' ? (
+        <main className="home-page">
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('cactiConfig')}
+            >
+              <span className="management-icon access-log-icon"><FileText size={24} /></span>
+              <span className="management-card-content">
+                <strong>กำหนดค่า-Cacti-Review log</strong>
+                <span>เปิดฟอร์มรายงานที่มีอยู่ชั่วคราว</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
+        </main>
+      ) : activeView === 'weeklyConfig' ? (
+        <WeeklyReport showNccMail />
+      ) : activeView === 'cactiConfig' ? (
+        <WeeklyReport />
       ) : (
         <main>
           {(user.role === 'admin' || user.canUpload) && (

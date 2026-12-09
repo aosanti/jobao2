@@ -495,6 +495,59 @@ input:checked + .slider:before {
   font-weight: 600;
 }
 
+/* Weekly report */
+.report-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+  padding: 1rem;
+  border: 2px dashed var(--border);
+  border-radius: 8px;
+  color: var(--text-light);
+  text-align: center;
+}
+
+.report-image:focus {
+  border-color: var(--primary);
+  outline: none;
+}
+
+.report-image img {
+  max-width: 100%;
+  max-height: 320px;
+}
+
+.report-note {
+  margin: 0.5rem 0 1rem;
+  color: var(--text-light);
+  font-size: 0.85rem;
+}
+
+.report-link {
+  border: none;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.report-actions {
+  display: flex;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.report-actions .add-btn {
+  flex: 1;
+  width: auto;
+}
+
+.input-field textarea {
+  resize: vertical;
+}
+
 @media (max-width: 600px) {
   .management-grid {
     grid-template-columns: 1fr;
