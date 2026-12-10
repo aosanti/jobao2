@@ -11,7 +11,19 @@ const bcrypt = require('bcryptjs');
 
 const app = express();
 const PORT = 5000;
-const SECRET_KEY = 'your_secret_key'; 
+// The token signing key is never kept in the code: it comes from the SECRET_KEY variable or the secret.key file.
+const loadSecretKey = () => {
+    if (process.env.SECRET_KEY) return process.env.SECRET_KEY;
+    try {
+        const key = fs.readFileSync(path.join(__dirname, 'secret.key'), 'utf8').trim();
+        if (key) return key;
+    } catch (e) {
+        if (e.code !== 'ENOENT') throw e;
+    }
+    console.warn('No SECRET_KEY or secret.key found. Using a temporary key: users must log in again after a restart.');
+    return require('crypto').randomBytes(48).toString('hex');
+};
+const SECRET_KEY = loadSecretKey();
 
 // HTTPS Configuration - Placeholder for certs
 // In a real environment, the user should provide real certs.

@@ -9,3 +9,4 @@ client/dist/
 *.pem
 server/uploads/
 server/data.json
+server/secret.key
