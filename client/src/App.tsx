@@ -154,7 +154,7 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
@@ -423,7 +423,7 @@ const Dashboard = () => {
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', nutanixProtectionDoc: 'เอกสารตรวจเช็ค-Nutanix Dataprotection', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
@@ -445,6 +445,7 @@ const Dashboard = () => {
               onClick={() => setActiveView(({
                 backupStatus: 'home',
                 backupCheckDoc: 'backupStatus',
+                nutanixProtectionDoc: 'backupStatus',
                 accessLog: 'home',
                 daily: 'accessLog',
                 weekly: 'accessLog',
@@ -454,7 +455,7 @@ const Dashboard = () => {
                 weeklyConfig: 'nutanixReview',
                 cactiConfig: 'cactiReview',
                 firewallConfig: 'firewallReview'
-              } as const)[activeView as 'backupStatus' | 'backupCheckDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
+              } as const)[activeView as 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
             >
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
             </button>
@@ -691,7 +692,26 @@ const Dashboard = () => {
               </span>
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
+
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('nutanixProtectionDoc')}
+            >
+              <span className="management-icon backup-icon"><FileText size={24} /></span>
+              <span className="management-card-content">
+                <strong>เอกสารตรวจเช็ค-Nutanix Dataprotection</strong>
+                <span>ตรวจสอบ Data Protection ของ Nutanix</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
           </div>
+        </main>
+      ) : activeView === 'nutanixProtectionDoc' ? (
+        <main className="home-page">
+          <section className="home-welcome">
+            <p>ยังไม่มีแบบฟอร์มเอกสาร</p>
+          </section>
         </main>
       ) : activeView === 'backupCheckDoc' ? (
         <BackupCheck />
