@@ -25,12 +25,12 @@ const FIELDS: Record<number, { name: string; label: string }[]> = {
 };
 const OCR_KIND: Record<number, string> = { 0: 'dashboard', 1: 'cluster' };
 
-const today = () => {
+export const today = () => {
   const now = new Date();
   return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 };
 
-const formatDate = (iso: string, buddhist: boolean, separator = '/', daysBefore = 0) => {
+export const formatDate = (iso: string, buddhist: boolean, separator = '/', daysBefore = 0) => {
   const [y, m, d] = iso.split('-').map(Number);
   const date = new Date(Date.UTC(y, m - 1, d - daysBefore));
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -257,7 +257,7 @@ const buildSections = (values: Values, date: string, buddhist: boolean): Section
   ];
 };
 
-const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((resolve, reject) => {
+export const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((resolve, reject) => {
   const url = URL.createObjectURL(blob);
   const image = new window.Image();
   image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
@@ -265,10 +265,10 @@ const loadImage = (blob: Blob) => new Promise<HTMLImageElement>((resolve, reject
   image.src = url;
 });
 
-const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
+export const toPng = (canvas: HTMLCanvasElement) => new Promise<Blob>((resolve, reject) =>
   canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Cannot convert image'))), 'image/png'));
 
-const drawImage = (image: HTMLImageElement, scale: number) => {
+export const drawImage = (image: HTMLImageElement, scale: number) => {
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(image.naturalWidth * scale);
   canvas.height = Math.round(image.naturalHeight * scale);
@@ -279,9 +279,9 @@ const drawImage = (image: HTMLImageElement, scale: number) => {
   return { canvas, context };
 };
 
-const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('sftp_token')}` });
+export const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem('sftp_token')}` });
 
-const errorMessage = async (error: any) => {
+export const errorMessage = async (error: any) => {
   if (error.response?.status === 401 || error.response?.status === 403) return 'หมดเวลาการใช้งาน กรุณาเข้าสู่ระบบใหม่';
   try {
     const data = error.response?.data;
@@ -386,7 +386,7 @@ const saveInFolder = async (folder: any, name: string, data: Blob): Promise<stri
   return candidate;
 };
 
-const downloadBlob = (data: Blob, name: string) => {
+export const downloadBlob = (data: Blob, name: string) => {
   const url = URL.createObjectURL(data);
   const link = document.createElement('a');
   link.href = url;

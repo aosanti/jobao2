@@ -30,6 +30,7 @@ import {
   CalendarDays
 } from 'lucide-react';
 import WeeklyReport from './WeeklyReport';
+import BackupCheck from './BackupCheck';
 import './App.css';
 
 const API_URL = '/api';
@@ -153,7 +154,7 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
@@ -422,7 +423,7 @@ const Dashboard = () => {
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
@@ -443,6 +444,7 @@ const Dashboard = () => {
               className="logout-btn"
               onClick={() => setActiveView(({
                 backupStatus: 'home',
+                backupCheckDoc: 'backupStatus',
                 accessLog: 'home',
                 daily: 'accessLog',
                 weekly: 'accessLog',
@@ -452,7 +454,7 @@ const Dashboard = () => {
                 weeklyConfig: 'nutanixReview',
                 cactiConfig: 'cactiReview',
                 firewallConfig: 'firewallReview'
-              } as const)[activeView as 'backupStatus' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
+              } as const)[activeView as 'backupStatus' | 'backupCheckDoc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
             >
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
             </button>
@@ -676,10 +678,23 @@ const Dashboard = () => {
         </main>
       ) : activeView === 'backupStatus' ? (
         <main className="home-page">
-          <section className="home-welcome">
-            <p>ยังไม่มีเมนูย่อย</p>
-          </section>
+          <div className="management-grid">
+            <button
+              type="button"
+              className="management-card management-card-button"
+              onClick={() => setActiveView('backupCheckDoc')}
+            >
+              <span className="management-icon backup-icon"><FileText size={24} /></span>
+              <span className="management-card-content">
+                <strong>เอกสารตรวจเช็ค</strong>
+                <span>สร้างเอกสารผลการตรวจสอบการสำรองข้อมูลประจำวัน DOCX / PDF</span>
+              </span>
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
         </main>
+      ) : activeView === 'backupCheckDoc' ? (
+        <BackupCheck />
       ) : activeView === 'accessLog' ? (
         <main className="home-page">
           <div className="management-grid">
