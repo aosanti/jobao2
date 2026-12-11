@@ -127,6 +127,29 @@ if ($exe) { Start-Process -FilePath $exe -ArgumentList $url }
 else { $null = $shell.Popup('Firefox was not found on this PC.', 0, 'Nutanix', 48) }
 '@
 
+# Creates today's Protection-Status folder (dd-MM-yyyy) under the Buddhist year and the empty Nutanix CSV,
+# then opens the folder. Change $root here if the folder moves.
+$protection = Join-Path $dir 'protection-folder.ps1'
+Set-Content -LiteralPath $protection -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\ISO-271001\BACKUP-SERVER\Backup-Checklist\ใช้งานจริง ISO-271001\Protection-Status'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    # A wrong or missing drive must not silently create a new folder tree
+    if (-not (Test-Path -LiteralPath $root)) { throw "Folder not found: $root" }
+    $now = Get-Date
+    $date = '{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year
+    $folder = [IO.Path]::Combine($root, "$($now.Year + 543)", $date)
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+
+    # A file that is already there is never replaced
+    $file = Join-Path $folder "Nutanix-2025_PD-VM-Count_BKUP_$date.csv"
+    if (-not (Test-Path -LiteralPath $file)) { [IO.File]::Create($file).Dispose() }
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Protection-Status folder', 16) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -141,6 +164,7 @@ Register-Link 'HKCU:\Software\Classes\cactifolder' $cacti '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactiroot' $cactiRoot '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\paloroot' $paloRoot '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\nutanixfirefox' $firefox '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\protectionfolder' $protection '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'

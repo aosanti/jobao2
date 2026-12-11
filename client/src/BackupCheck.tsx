@@ -1,12 +1,41 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
-import { Download, X } from 'lucide-react';
-import { authHeaders, downloadBlob, drawImage, errorMessage, loadImage, today, toPng } from './WeeklyReport';
+import { Download, FolderOpen, X } from 'lucide-react';
+import { authHeaders, downloadBlob, drawImage, downloadInstaller, errorMessage, formatDate, loadImage, today, toPng } from './WeeklyReport';
 import { backupDoc, backupReport, BackupKind } from './backupDocs';
 
 const API_URL = '/api/reports';
 
 type Image = { file: Blob; url: string };
+
+// Creates today's Protection-Status folder on the user's PC. A web page cannot do that itself: the installer
+// registers the "protectionfolder:" link there.
+const ProtectionFolderPanel = () => {
+  const now = today();
+  return (
+    <div className="add-contact">
+      <h2>สร้าง Folder วันที่ปัจจุบัน</h2>
+      <p className="report-note">
+        สร้าง Folder {formatDate(now, false, '-')} ในเครื่อง PC ที่เปิดเว็บนี้ แล้วเปิดขึ้นมา ที่
+        E:\DATA-Server_ AO\ISO-271001\BACKUP-SERVER\Backup-Checklist\ใช้งานจริง ISO-271001\Protection-Status\{formatDate(now, true, '-').slice(-4)}
+      </p>
+      <p className="report-note">
+        พร้อมสร้างไฟล์ Nutanix-2025_PD-VM-Count_BKUP_{formatDate(now, false, '-')}.csv (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
+      </p>
+      <div className="report-actions">
+        <button type="button" className="add-btn" onClick={() => { window.location.href = 'protectionfolder:open'; }}>
+          <FolderOpen size={16} /> สร้าง Folder วันนี้ และเปิด
+        </button>
+        <button type="button" className="add-btn" onClick={downloadInstaller}>
+          <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
+        </button>
+      </div>
+      <p className="report-note">
+        ครั้งแรกของแต่ละเครื่อง (หรือหลังมีการอัปเดต) ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก ถ้ากดแล้วไม่มีอะไรเกิดขึ้น แสดงว่ายังไม่ได้ติดตั้ง
+      </p>
+    </div>
+  );
+};
 
 const BackupCheck = ({ kind }: { kind: BackupKind }) => {
   const [date, setDate] = useState(today);
@@ -107,6 +136,8 @@ const BackupCheck = ({ kind }: { kind: BackupKind }) => {
         <p className="report-note">{headline}</p>
         <p className="report-note">{intro}</p>
       </div>
+
+      {kind === 'nutanix' && <ProtectionFolderPanel />}
 
       {items.map((item, index) => (
         <div className="add-contact" key={index} onPaste={e => handlePaste(index, e)}>
