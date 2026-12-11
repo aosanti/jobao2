@@ -143,7 +143,7 @@ const BackupCheck = () => {
     setCreating(format);
     try {
       const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
-      downloadBlob(res.data, `C_NET_ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน_${formatDate(date, false, '-')}.${format}`);
+      downloadBlob(res.data, `C_NET_NetBackup_แสดงผลการสำรองข้อมูล_${formatDate(date, false, '-')}.${format}`);
     } catch (error: any) {
       alert(`สร้างเอกสารไม่สำเร็จ: ${await errorMessage(error)}`);
     } finally {
