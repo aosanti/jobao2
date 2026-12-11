@@ -397,7 +397,7 @@ export const downloadBlob = (data: Blob, name: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-export const downloadInstaller = async () => {
+const downloadInstaller = async () => {
   try {
     const res = await axios.get(`${API_URL}/nccmail/installer`, { headers: authHeaders(), responseType: 'blob' });
     const url = URL.createObjectURL(res.data);
