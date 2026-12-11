@@ -701,20 +701,16 @@ const Dashboard = () => {
               <span className="management-icon backup-icon"><FileText size={24} /></span>
               <span className="management-card-content">
                 <strong>เอกสารตรวจเช็ค-Nutanix Dataprotection</strong>
-                <span>ตรวจสอบ Data Protection ของ Nutanix</span>
+                <span>สร้างเอกสารผลการตรวจสอบ Data Protection ของ Nutanix DOCX / PDF</span>
               </span>
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
         </main>
       ) : activeView === 'nutanixProtectionDoc' ? (
-        <main className="home-page">
-          <section className="home-welcome">
-            <p>ยังไม่มีแบบฟอร์มเอกสาร</p>
-          </section>
-        </main>
+        <BackupCheck kind="nutanix" key="nutanix-protection" />
       ) : activeView === 'backupCheckDoc' ? (
-        <BackupCheck />
+        <BackupCheck kind="netbackup" key="netbackup" />
       ) : activeView === 'accessLog' ? (
         <main className="home-page">
           <div className="management-grid">
