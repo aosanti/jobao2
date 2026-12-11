@@ -106,7 +106,7 @@ const nutanixItems = ({ day, previous, dayBuddhist }: Dates): Item[] => {
 
 export const BACKUP_DOCS: Record<BackupKind, { fileName: string; items: (dates: Dates) => Item[] }> = {
   netbackup: { fileName: 'C_NET_NetBackup_แสดงผลการสำรองข้อมูล', items: netbackupItems },
-  nutanix: { fileName: 'C_NET_Nutanix-Dataprotection_แสดงผลการสำรองข้อมูล', items: nutanixItems }
+  nutanix: { fileName: 'C_NET_Nutanix-DP_แสดงผลการสำรองข้อมูล', items: nutanixItems }
 };
 
 export const backupDoc = (kind: BackupKind, date: string) => {
