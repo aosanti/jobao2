@@ -116,7 +116,7 @@ const BackupCheck = ({ kind }: { kind: BackupKind }) => {
     setCreating(format);
     try {
       const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
-      downloadBlob(res.data, `.${format}`);
+      downloadBlob(res.data, `${fileName}.${format}`);
     } catch (error: any) {
       alert(`สร้างเอกสารไม่สำเร็จ: ${await errorMessage(error)}`);
     } finally {
