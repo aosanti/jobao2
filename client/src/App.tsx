@@ -31,6 +31,7 @@ import {
 } from 'lucide-react';
 import WeeklyReport from './WeeklyReport';
 import BackupCheck from './BackupCheck';
+import PrismVpc from './PrismVpc';
 import './App.css';
 
 const API_URL = '/api';
@@ -759,11 +760,7 @@ const Dashboard = () => {
           </div>
         </main>
       ) : activeView === 'prismVpc' ? (
-        <main className="home-page">
-          <section className="home-welcome">
-            <p>ยังไม่มีเมนูย่อย</p>
-          </section>
-        </main>
+        <PrismVpc />
       ) : activeView === 'weekly' ? (
         <main className="home-page">
           <div className="management-grid">
