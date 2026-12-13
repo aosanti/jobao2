@@ -27,7 +27,8 @@ import {
   RotateCcw,
   ClipboardList,
   ArrowRight,
-  CalendarDays
+  CalendarDays,
+  Check
 } from 'lucide-react';
 import WeeklyReport from './WeeklyReport';
 import BackupCheck from './BackupCheck';
@@ -156,6 +157,42 @@ const Dashboard = () => {
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+
+  const DONE_TREE: Record<string, string[]> = {"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
+  const doneKey = 'jobao2-done-' + (user?.username || '');
+  const todayKey = new Date().toISOString().slice(0, 10);
+  const [doneMap, setDoneMap] = useState<Record<string, string>>(() => {
+    try { return JSON.parse(localStorage.getItem(doneKey) || '{}'); } catch { return {}; }
+  });
+  const isDone = (id: string): boolean => {
+    const kids = DONE_TREE[id];
+    return kids ? kids.every(isDone) : doneMap[id] === todayKey;
+  };
+  const toggleDone = (id: string) => {
+    const next = { ...doneMap };
+    if (next[id] === todayKey) delete next[id]; else next[id] = todayKey;
+    setDoneMap(next);
+    try { localStorage.setItem(doneKey, JSON.stringify(next)); } catch { /* ignore */ }
+  };
+  const doneClass = (id: string) => (isDone(id) ? ' management-card-done' : '');
+  const doneTick = (id: string) => {
+    const leaf = !DONE_TREE[id];
+    const done = isDone(id);
+    return (
+      <span
+        className={`done-tick${done ? ' done-tick-on' : ''}${leaf ? '' : ' done-tick-auto'}`}
+        role={leaf ? 'checkbox' : undefined}
+        aria-checked={leaf ? done : undefined}
+        aria-label={done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ'}
+        title={leaf ? (done ? 'เสร็จแล้ว (กดเพื่อยกเลิก)' : 'กดเพื่อทำเครื่องหมายว่าทำเสร็จแล้ว') : (done ? 'งานในเมนูนี้เสร็จครบแล้ว' : 'ยังมีงานในเมนูนี้ที่ยังไม่เสร็จ')}
+        tabIndex={leaf ? 0 : undefined}
+        onClick={leaf ? (e) => { e.stopPropagation(); toggleDone(id); } : undefined}
+        onKeyDown={leaf ? (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); toggleDone(id); } } : undefined}
+      >
+        <Check size={16} strokeWidth={3} />
+      </span>
+    );
+  };
   const [uploading, setUploading] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
@@ -654,7 +691,7 @@ const Dashboard = () => {
 
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('accessLog')}`}
               onClick={() => setActiveView('accessLog')}
             >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
@@ -662,12 +699,13 @@ const Dashboard = () => {
                 <strong>Review access log</strong>
                 <span>ตรวจสอบประวัติการเข้าถึงระบบ</span>
               </span>
+              {doneTick('accessLog')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
 
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('backupStatus')}`}
               onClick={() => setActiveView('backupStatus')}
             >
               <span className="management-icon backup-icon"><Database size={24} /></span>
@@ -675,6 +713,7 @@ const Dashboard = () => {
                 <strong>ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน</strong>
                 <span>ตรวจสอบผลการสำรองข้อมูล</span>
               </span>
+              {doneTick('backupStatus')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -684,7 +723,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('backupCheckDoc')}`}
               onClick={() => setActiveView('backupCheckDoc')}
             >
               <span className="management-icon backup-icon"><FileText size={24} /></span>
@@ -692,12 +731,13 @@ const Dashboard = () => {
                 <strong>เอกสารตรวจเช็ค-Cohesity-NetBackup</strong>
                 <span>สร้างเอกสารผลการตรวจสอบการสำรองข้อมูลประจำวัน DOCX / PDF</span>
               </span>
+              {doneTick('backupCheckDoc')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
 
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('nutanixProtectionDoc')}`}
               onClick={() => setActiveView('nutanixProtectionDoc')}
             >
               <span className="management-icon backup-icon"><FileText size={24} /></span>
@@ -705,6 +745,7 @@ const Dashboard = () => {
                 <strong>เอกสารตรวจเช็ค-Nutanix Dataprotection</strong>
                 <span>สร้างเอกสารผลการตรวจสอบ Data Protection ของ Nutanix DOCX / PDF</span>
               </span>
+              {doneTick('nutanixProtectionDoc')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -718,7 +759,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('daily')}`}
               onClick={() => setActiveView('daily')}
             >
               <span className="management-icon access-log-icon"><CalendarDays size={24} /></span>
@@ -726,11 +767,12 @@ const Dashboard = () => {
                 <strong>ประจำวัน</strong>
                 <span>การตรวจสอบประจำวัน</span>
               </span>
+              {doneTick('daily')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('weekly')}`}
               onClick={() => setActiveView('weekly')}
             >
               <span className="management-icon access-log-icon"><CalendarDays size={24} /></span>
@@ -738,6 +780,7 @@ const Dashboard = () => {
                 <strong>ประจำสัปดาห์</strong>
                 <span>ตรวจสอบสถานะระบบ Nutanix Cluster และสร้างเอกสาร DOCX / PDF</span>
               </span>
+              {doneTick('weekly')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -747,7 +790,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('prismVpc')}`}
               onClick={() => setActiveView('prismVpc')}
             >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
@@ -755,6 +798,7 @@ const Dashboard = () => {
                 <strong>Nutanix Prism Central Virtual Private Cloud</strong>
                 <span>ตรวจสอบ Nutanix Prism Central Virtual Private Cloud ประจำวัน</span>
               </span>
+              {doneTick('prismVpc')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -766,7 +810,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('nutanixReview')}`}
               onClick={() => setActiveView('nutanixReview')}
             >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
@@ -775,11 +819,12 @@ const Dashboard = () => {
                 <span>เมนูตรวจสอบและกำหนดค่ารายงาน Nutanix</span>
                 <span>กำหนดการ: ทำทุกวัน จันทร์</span>
               </span>
+              {doneTick('nutanixReview')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('cactiReview')}`}
               onClick={() => setActiveView('cactiReview')}
             >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
@@ -788,11 +833,12 @@ const Dashboard = () => {
                 <span>เมนูตรวจสอบและกำหนดค่ารายงาน Cacti</span>
                 <span>กำหนดการ: ทำทุกวันอังคาร</span>
               </span>
+              {doneTick('cactiReview')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('firewallReview')}`}
               onClick={() => setActiveView('firewallReview')}
             >
               <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
@@ -801,6 +847,7 @@ const Dashboard = () => {
                 <span>เมนูการตรวจสอบและกำหนดค่ารายงาน Firewall/IPS</span>
                 <span>กำหนดการ: ทำทุกวันศุกร์</span>
               </span>
+              {doneTick('firewallReview')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -810,7 +857,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('weeklyConfig')}`}
               onClick={() => setActiveView('weeklyConfig')}
             >
               <span className="management-icon access-log-icon"><FileText size={24} /></span>
@@ -818,6 +865,7 @@ const Dashboard = () => {
                 <strong>กำหนดค่า-Nutanix-Review log</strong>
                 <span>กำหนดข้อมูลและสร้างรายงานตรวจสอบ Nutanix</span>
               </span>
+              {doneTick('weeklyConfig')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -827,7 +875,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('cactiConfig')}`}
               onClick={() => setActiveView('cactiConfig')}
             >
               <span className="management-icon access-log-icon"><FileText size={24} /></span>
@@ -835,6 +883,7 @@ const Dashboard = () => {
                 <strong>กำหนดค่า-Cacti-Review log</strong>
                 <span>เปิดฟอร์มรายงานที่มีอยู่ชั่วคราว</span>
               </span>
+              {doneTick('cactiConfig')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>
@@ -844,7 +893,7 @@ const Dashboard = () => {
           <div className="management-grid">
             <button
               type="button"
-              className="management-card management-card-button"
+              className={`management-card management-card-button${doneClass('firewallConfig')}`}
               onClick={() => setActiveView('firewallConfig')}
             >
               <span className="management-icon access-log-icon"><FileText size={24} /></span>
@@ -852,6 +901,7 @@ const Dashboard = () => {
                 <strong>กำหนดค่า-Firewall/IPS-Review log</strong>
                 <span>กำหนดข้อมูลและสร้างรายงานตรวจสอบ Firewall/IPS</span>
               </span>
+              {doneTick('firewallConfig')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
           </div>

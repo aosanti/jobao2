@@ -562,3 +562,46 @@ input:checked + .slider:before {
     font-size: 1.5rem;
   }
 }
+
+/* Done tick + green glow */
+.done-tick {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #cbd5e1;
+  border-radius: 50%;
+  background: #fff;
+  color: transparent;
+  transition: all 0.2s;
+}
+
+.done-tick:not(.done-tick-auto):hover,
+.done-tick:not(.done-tick-auto):focus-visible {
+  border-color: #22c55e;
+  color: #86efac;
+  outline: none;
+}
+
+.done-tick-on,
+.done-tick-on:not(.done-tick-auto):hover {
+  border-color: #16a34a;
+  background: #22c55e;
+  color: #fff;
+}
+
+.management-card-done,
+.management-card-done:hover,
+.management-card-done:focus-visible {
+  border-color: #22c55e;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 1px #22c55e, 0 0 14px 3px rgba(34, 197, 94, 0.55), 0 0 32px 6px rgba(34, 197, 94, 0.25);
+  animation: done-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes done-glow {
+  0%, 100% { box-shadow: 0 0 0 1px #22c55e, 0 0 10px 2px rgba(34, 197, 94, 0.45), 0 0 24px 4px rgba(34, 197, 94, 0.2); }
+  50% { box-shadow: 0 0 0 1px #4ade80, 0 0 18px 5px rgba(74, 222, 128, 0.7), 0 0 40px 10px rgba(34, 197, 94, 0.3); }
+}
