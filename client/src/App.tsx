@@ -156,9 +156,9 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'workflow' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
 
-  const DONE_TREE: Record<string, string[]> = {"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
+  const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
   const doneKey = 'jobao2-done-' + (user?.username || '');
   const todayKey = new Date().toISOString().slice(0, 10);
   const [doneMap, setDoneMap] = useState<Record<string, string>>(() => {
@@ -495,10 +495,11 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
             <button
               className="logout-btn"
               onClick={() => setActiveView(({
-                backupStatus: 'home',
+                workflow: 'home',
+                backupStatus: 'workflow',
                 backupCheckDoc: 'backupStatus',
                 nutanixProtectionDoc: 'backupStatus',
-                accessLog: 'home',
+                accessLog: 'workflow',
                 daily: 'accessLog',
                 prismVpc: 'daily',
                 weekly: 'accessLog',
@@ -508,7 +509,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
                 weeklyConfig: 'nutanixReview',
                 cactiConfig: 'cactiReview',
                 firewallConfig: 'firewallReview'
-              } as const)[activeView as 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
+              } as const)[activeView as 'workflow' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
             >
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
             </button>
@@ -698,6 +699,24 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
             </div>
           </section>
 
+          <div className="management-grid">
+            <button
+              type="button"
+              className={`management-card management-card-button${doneClass('workflow')}`}
+              onClick={() => setActiveView('workflow')}
+            >
+              <span className="management-icon access-log-icon"><ClipboardList size={24} /></span>
+              <span className="management-card-content">
+                <strong>ดำเนินการขบวนการทำงาน</strong>
+                <span>Transfer file, Backup, Restore, Review access log และตรวจเช็คสถานะการสำรองข้อมูล</span>
+              </span>
+              {doneTick('workflow')}
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
+          </div>
+        </main>
+      ) : activeView === 'workflow' ? (
+        <main className="home-page">
           <div className="management-grid">
             <button
               type="button"
