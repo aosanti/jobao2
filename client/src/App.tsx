@@ -174,6 +174,20 @@ const Dashboard = () => {
     setDoneMap(next);
     try { localStorage.setItem(doneKey, JSON.stringify(next)); } catch { /* ignore */ }
   };
+const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView; label: string }[] }[] = [
+    { title: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', tasks: [
+      { id: 'backupCheckDoc', view: 'backupCheckDoc', label: 'เอกสารตรวจเช็ค-Cohesity-NetBackup' },
+      { id: 'nutanixProtectionDoc', view: 'nutanixProtectionDoc', label: 'เอกสารตรวจเช็ค-Nutanix Dataprotection' },
+    ] },
+    { title: 'รายวัน', tasks: [
+      { id: 'prismVpc', view: 'prismVpc', label: 'Nutanix Prism Central Virtual Private Cloud' },
+    ] },
+    { title: 'รายสัปดาห์', tasks: [
+      { id: 'weeklyConfig', view: 'weeklyConfig', label: 'Nutanix-Review log' },
+      { id: 'cactiConfig', view: 'cactiConfig', label: 'Cacti-Review log' },
+      { id: 'firewallConfig', view: 'firewallConfig', label: 'Firewall/IPS-Review log' },
+    ] },
+  ];
   const doneClass = (id: string) => (isDone(id) ? ' management-card-done' : '');
   const doneTick = (id: string) => {
     const leaf = !DONE_TREE[id];
@@ -655,6 +669,33 @@ const Dashboard = () => {
             <span className="home-eyebrow">ระบบจัดการไฟล์และข้อมูล</span>
             <h2>การจัดการ</h2>
             <p>เลือกเมนูที่ต้องการใช้งาน</p>
+          </section>
+
+          <section className="work-summary">
+            <h3>สรุปงานที่เสร็จแล้วและค้างอยู่</h3>
+            <div className="work-summary-grid">
+              {WORK_GROUPS.map((g) => {
+                const doneCount = g.tasks.filter((t) => isDone(t.id)).length;
+                const all = doneCount === g.tasks.length;
+                return (
+                  <div key={g.title} className={`work-group${all ? ' work-group-done' : ''}`}>
+                    <div className="work-group-head">
+                      <strong>{g.title}</strong>
+                      <span className="work-count">{doneCount}/{g.tasks.length}</span>
+                    </div>
+                    <ul>
+                      {g.tasks.map((t) => (
+                        <li key={t.id} className={isDone(t.id) ? 'work-done' : 'work-pending'}>
+                          <span className="work-mark">{isDone(t.id) ? '✓' : '○'}</span>
+                          <button type="button" onClick={() => setActiveView(t.view)}>{t.label}</button>
+                          <em>{isDone(t.id) ? 'เสร็จแล้ว' : 'ค้างอยู่'}</em>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
           <div className="management-grid">
