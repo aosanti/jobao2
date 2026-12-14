@@ -531,6 +531,10 @@ const PrismVpc = () => {
         ครั้งแรกให้เลือก Folder ปี พ.ศ. แล้วกดอนุญาตให้แก้ไข
       </p>
       <div className="report-actions">
+        {/* The "prismfolder:" link of the installer opens today's folder (and makes it first if it is missing). */}
+        <button type="button" className="add-btn" onClick={() => { window.location.href = 'prismfolder:open'; }}>
+          <FolderOpen size={16} /> เปิด Folder {formatDate(today(), false, '-')}
+        </button>
         <button type="button" className="add-btn" disabled={!!creating} onClick={() => createDocument('docx')}>
           <Download size={16} /> {creating === 'docx' ? 'กำลังสร้าง...' : 'ดาวน์โหลด DOCX'}
         </button>
