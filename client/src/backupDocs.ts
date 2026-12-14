@@ -66,6 +66,21 @@ const netbackupItems = (): Item[] => [
     label: 'ข้อ 7',
     text: '7.จากรูปที่ 7 แสดงตรวจเช็ค Status Hardware ระบบ master-srv-netbkup-dr สถานะปกติ',
     caption: 'รูปที่ 7 แสดงตรวจเช็ค Status Hardware ระบบ master-srv-netbkup-dr สถานะปกติ'
+  },
+  {
+    label: 'ข้อ 8',
+    text: '8.จากรูปที่ 8 ตรวจเช็ค Status System_topology_DC สถานะปกติ',
+    caption: 'รูปที่ 8 แสดง ตรวจเช็ค Status System_topology_DC'
+  },
+  {
+    label: 'ข้อ 9',
+    text: '9.จากรูปที่ 9 ตรวจเช็ค Status System_topology_DR สถานะปกติ',
+    caption: 'รูปที่ 9 แสดง ตรวจเช็ค Status System_topology_DR'
+  },
+  {
+    label: 'ข้อ 10',
+    text: '10.จากรูปที่ 10 ตรวจเช็ค Status NetBackup Disk Pool Capacity & Usage สถานะปกติ',
+    caption: 'รูปที่ 10 แสดงตรวจเช็ค Status NetBackup Disk Pool Capacity & Usage'
   }
 ];
 
