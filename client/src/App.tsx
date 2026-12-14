@@ -33,6 +33,7 @@ import {
 import WeeklyReport, { today } from './WeeklyReport';
 import BackupCheck from './BackupCheck';
 import PrismVpc from './PrismVpc';
+import FirewallDaily from './FirewallDaily';
 import AdminSettings from './AdminSettings';
 import './App.css';
 
@@ -948,12 +949,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
       ) : activeView === 'prismVpc' ? (
         <PrismVpc />
       ) : activeView === 'firewallUserId' ? (
-        <main className="home-page">
-          <section className="work-summary">
-            <h3>เช็คสถานะประจำวัน Firewall และ USER-ID</h3>
-            <p>ยังไม่ได้กำหนดรายการตรวจสอบของหน้านี้</p>
-          </section>
-        </main>
+        <FirewallDaily />
       ) : activeView === 'weekly' ? (
         <main className="home-page">
           <div className="management-grid">

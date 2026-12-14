@@ -176,7 +176,7 @@ const writeFile = async (folder: any, name: string, data?: Blob) => {
   await stream.close();
 };
 
-const toJpeg = async (source: Blob): Promise<Blob> => {
+export const toJpeg = async (source: Blob): Promise<Blob> => {
   const { canvas } = drawImage(await loadImage(source), 1);
   return new Promise((resolve, reject) =>
     canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('Cannot convert image'))), 'image/jpeg', 0.92));

@@ -26,6 +26,17 @@ const buildDocx = (report) => {
     ];
 
     report.sections.forEach((section, index) => {
+        // A further headline, on a new page (a report about more than one device).
+        if (section.banner) {
+            children.push(new Paragraph({
+                alignment: AlignmentType.CENTER,
+                pageBreakBefore: true,
+                keepNext: true,
+                spacing: { before: 200, after: 200 },
+                border: { top: rule, bottom: rule },
+                children: [text(section.banner, { bold: true, italics: true, size: 40, color: BLUE })]
+            }));
+        }
         children.push(new Paragraph({ keepNext: true, spacing: { before: 200 }, children: [text(section.heading, { bold: !banner })] }));
         (section.text ? section.text.split('\n') : []).forEach(line => {
             children.push(new Paragraph({ keepNext: true, indent: { left: banner ? 0 : 360 }, children: [text(line)] }));

@@ -61,17 +61,20 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
 
     // "banner" is the Cacti layout: one title line between two rules, a summary, plain headings, captions under the pictures.
     const banner = report.style === 'banner';
-    if (banner) {
-        const rule = () => {
-            y += 8;
-            doc.moveTo(MARGIN + 20, y).lineTo(MARGIN + width - 20, y).lineWidth(0.8).strokeColor(BLUE).stroke();
-            y += 8;
-        };
+    const rule = () => {
+        y += 8;
+        doc.moveTo(MARGIN + 20, y).lineTo(MARGIN + width - 20, y).lineWidth(0.8).strokeColor(BLUE).stroke();
+        y += 8;
+    };
+    const drawBanner = (value) => {
         rule();
         doc.fillColor(BLUE);
-        draw(layout(report.headline || `${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`, { font: 'bold', size: 16 }), 'center');
+        draw(layout(value, { font: 'bold', size: 16 }), 'center');
         doc.fillColor('black');
         rule();
+    };
+    if (banner) {
+        drawBanner(report.headline || `${report.title} ${report.subtitle}  วันที่ ${report.operationDate}`);
         if (report.intro) {
             y += 16;
             draw(layout(report.intro));
@@ -83,6 +86,11 @@ const buildPdf = (report) => new Promise((resolve, reject) => {
     }
 
     report.sections.forEach((section, index) => {
+        // A further headline, on a new page (a report about more than one device).
+        if (section.banner) {
+            newPage();
+            drawBanner(section.banner);
+        }
         const heading = layout(section.heading, { font: banner ? 'regular' : 'bold', size: 13 });
         const body = layout(section.text, { indent: banner ? 0 : 18 });
         const caption = layout(section.caption || `รูปที่ ${index + 1}`, { size: banner ? 12 : 11 });

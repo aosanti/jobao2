@@ -143,7 +143,7 @@ const outsideLabel = (label, value) => !identical(label, value);
 
 // Palo Alto dashboard: "Management CPU 7%", "Data Plane CPU 3%", "Session Count 12345 / 4999998", "ACC Risk Factor".
 const CPU_PERCENT = /(?<![\d.,])(\d{1,3}(?:\.\d+)?)\s*%/;
-const SESSIONS = /(?<![\d.,])(\d[\d,]*)\s*\/\s*\d[\d,]*/;
+const SESSIONS = /(?<![\d.,])(\d[\d,]*)\s*\/\s*(\d[\d,]*)/;
 const INTEGER = /(?<![\d.,])(\d[\d,]*)(?![\d.,%])/;
 const RISK = /(?<![\d.,])(\d(?:\.\d+)?)(?![\d.,%])/;
 
@@ -154,7 +154,46 @@ const parseFirewall = (lines, limit) => {
         mgmtCpu: near(/Management\s*CPU/, CPU_PERCENT)?.[1],
         dataCpu: near(/Data\s*Plane\s*CPU/, CPU_PERCENT)?.[1],
         sessionCount: sessions?.[1].replace(/,/g, ''),
-        risk: near(/Risk\s*Factor/, RISK)?.[1]
+        sessionMax: sessions?.[2]?.replace(/,/g, ''),
+        risk: near(/Risk\s*Factor/, RISK)?.[1],
+        ...parseHighAvailability(lines, limit)
+    };
+};
+
+// The "High Availability" widget: a state on the same row as its name. "HA1" is often read as "HAI" or "HAl".
+const parseHighAvailability = (lines, limit) => {
+    const state = (label, value) => {
+        const match = nearest(lines, label, value, limit, (name, found) => onSameRow(name, found) && found.x1 > name.x0);
+        return match ? match[1][0].toUpperCase() + match[1].slice(1).toLowerCase() : undefined;
+    };
+    return {
+        haLocal: state(/\bLocal\b/, /(Active|Passive)\b/),
+        haPeer: state(/\bPeer\b/, /(Active|Passive)\b/),
+        ha1: state(/\bHA\s*[1Il](?!\s*Backup)(?![A-Za-z0-9-])/, /(Up|Down)\b/),
+        ha2: state(/\bHA\s*2(?!\s*Backup)(?![A-Za-z0-9-])/, /(Up|Down)\b/)
+    };
+};
+
+// Palo Alto "Monitor > User-ID": the latest receive time, and the UIA agents on the rows of that day.
+const LOG_TIME = /(?<![\d/])(?:(20\d{2})\/)?(1[0-2]|0?[1-9])\/([12]\d|3[01]|0?[1-9])\s*(\d{1,2}:\d{2}:\d{2})/;
+const AGENT = /UIA\s*-?\s*(\d{1,3})/;
+
+const parseUserId = (lines) => {
+    const two = value => String(value).padStart(2, '0');
+    const rows = findAll(lines, LOG_TIME).map(row => {
+        const [, year, month, day, time] = row.match;
+        const date = `${year ? `${year}/` : ''}${two(month)}/${two(day)}`;
+        return { ...row, date, text: `${date} ${time.padStart(8, '0')}` };
+    });
+    if (!rows.length) return { receiveTime: undefined, sources: undefined };
+    const latest = rows.reduce((best, row) => (row.text > best.text ? row : best));
+    const today = rows.filter(row => row.date === latest.date);
+    const agents = new Set(findAll(lines, AGENT)
+        .filter(agent => today.some(row => onSameRow(row, agent)))
+        .map(agent => Number(agent.match[1])));
+    return {
+        receiveTime: latest.text,
+        sources: agents.size ? [...agents].sort((a, b) => a - b).map(n => `UIA-${n}`).join(',') : undefined
     };
 };
 
@@ -170,7 +209,7 @@ const parseFileSize = (lines, limit) => {
     return { fileSize: String(Number(gb.toFixed(2))) };
 };
 
-const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize };
+const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize, userid: parseUserId };
 
 // The taskbar clock is in the bottom right corner of a full screenshot: "16:38".
 const CLOCK = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/;
@@ -289,5 +328,5 @@ const readValues = async (image, kind) => {
 
 module.exports = {
     readValues, kinds: [...Object.keys(parsers), 'clock'],
-    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseClock, agree
+    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseUserId, parseClock, agree
 };

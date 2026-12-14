@@ -56,7 +56,8 @@ router.post('/weekly/:format', upload.fields(imageFields), async (req, res) => {
         && (report.headline === undefined || isText(report.headline, 500))
         && Array.isArray(report.sections) && report.sections.length >= 1 && report.sections.length <= MAX_SECTIONS
         && report.sections.every(s => s && isText(s.heading, 500) && isText(s.text, 4000)
-            && (s.caption === undefined || isText(s.caption, 500)));
+            && (s.caption === undefined || isText(s.caption, 500))
+            && (s.banner === undefined || isText(s.banner, 500)));
     if (!valid) return res.status(400).json({ message: 'Invalid report data' });
 
     for (let i = 0; i < report.sections.length; i++) {
