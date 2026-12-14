@@ -63,9 +63,8 @@ const buildItems = (device: Device, date: string, values: Values): Item[] => {
   const haStatus = !ha.every(([name]) => value(name)) ? EMPTY
     : ha.every(([name, good]) => value(name).toLowerCase() === good.toLowerCase()) ? 'สถานะปกติ' : 'สถานะผิดปกติ';
 
-  // A low risk factor is normal. A high one is left for the user to judge against the colour in the picture.
-  const risk = Number(value('risk'));
-  const riskStatus = value('riskStatus') || (value('risk') && risk < 4 ? 'ปกติ' : EMPTY);
+  // The risk factor is normal unless its number is red in the picture. The user can choose the status instead.
+  const riskStatus = value('riskStatus') || (!value('risk') ? EMPTY : value('riskColor') === 'red' ? 'ผิดปกติ' : 'ปกติ');
 
   const time = value('receiveTime');
   const current = !!time && isOfDate(time, date);
@@ -94,7 +93,7 @@ const buildItems = (device: Device, date: string, values: Values): Item[] => {
       ],
       ocr: {
         kind: 'firewall',
-        map: Object.fromEntries(['haLocal', 'haPeer', 'ha1', 'ha2', 'mgmtCpu', 'dataCpu', 'sessionCount', 'sessionMax', 'risk'].map(n => [n, k(n)]))
+        map: Object.fromEntries(['haLocal', 'haPeer', 'ha1', 'ha2', 'mgmtCpu', 'dataCpu', 'sessionCount', 'sessionMax', 'risk', 'riskColor'].map(n => [n, k(n)]))
       }
     },
     {
@@ -180,7 +179,9 @@ const FirewallDaily = () => {
         .filter(([from]) => res.data[from] !== undefined).map(([from, to]) => [to, res.data[from]]));
       // Keep anything the user typed while the picture was being read.
       setValues(current => ({ ...read, ...current }));
-      note(index, `อ่านค่าได้ ${Object.keys(read).length}/${names.length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`);
+      // The colour of the risk factor is not a value of its own.
+      const count = Object.keys(item.ocr.map).filter(from => from !== 'riskColor');
+      note(index, `อ่านค่าได้ ${count.filter(from => res.data[from] !== undefined).length}/${count.length} ค่า — กรุณาตรวจสอบกับรูปก่อนสร้างเอกสาร`);
     } catch (error: any) {
       if (version !== imageVersion.current[index]) return;
       note(index, '');

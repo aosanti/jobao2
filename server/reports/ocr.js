@@ -80,7 +80,7 @@ const nearest = (lines, labelPattern, valuePattern, maxDistance, accept = () => 
             } else {
                 continue;
             }
-            if (cost <= maxDistance && (!best || cost < best.cost)) best = { cost, match: value.match };
+            if (cost <= maxDistance && (!best || cost < best.cost)) best = { cost, match: Object.assign(value.match, { box: value }) };
         }
     }
     return best ? best.match : null;
@@ -301,6 +301,36 @@ const readCritical = async (image) => {
     return agree(readings).critical;
 };
 
+// Is the number of the "ACC Risk Factor" drawn in red? Its colour tells whether the risk is normal.
+const readRiskColor = async (image) => {
+    const source = await sharp(image).flatten({ background: '#ffffff' }).png().toBuffer();
+    const size = await sharp(source).metadata();
+    const lines = await readBoxes(source, WIDTHS[0]);
+    const match = nearest(lines, /Risk\s*Factor/, RISK, WIDTHS[0] * 0.3, outsideLabel);
+    if (!match) return undefined;
+    // The detector stretches the picture to multiples of 32 and reports its boxes in that stretched picture.
+    const to32 = value => Math.ceil(value / 32) * 32;
+    const kx = size.width / to32(WIDTHS[0]);
+    const ky = size.height / to32(Math.round(size.height * WIDTHS[0] / size.width));
+    const left = Math.max(0, Math.round(match.box.x0 * kx));
+    const top = Math.max(0, Math.round(match.box.y0 * ky));
+    const { data, info } = await sharp(source).extract({
+        left, top,
+        width: Math.max(1, Math.min(size.width - left, Math.round((match.box.x1 - match.box.x0) * kx))),
+        height: Math.max(1, Math.min(size.height - top, Math.round((match.box.y1 - match.box.y0) * ky)))
+    }).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    // Of the pixels that are not background, how many are red (not orange or yellow).
+    let ink = 0;
+    let red = 0;
+    for (let i = 0; i < data.length; i += info.channels) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (Math.min(r, g, b) > 200) continue;
+        ink++;
+        if (r > 140 && g < 90 && b < 90) red++;
+    }
+    return ink && red / ink > 0.3 ? 'red' : 'normal';
+};
+
 // Keeps a value only when every reading that found it agrees.
 const agree = (readings) => {
     const result = {};
@@ -318,6 +348,7 @@ const readValues = async (image, kind) => {
         readings.push(parsers[kind](await readBoxes(image, width), width * 0.3));
     }
     const result = agree(readings);
+    if (kind === 'firewall' && result.risk !== undefined) result.riskColor = await readRiskColor(image);
     if (kind === 'dashboard') {
         const critical = await readCritical(image);
         if (critical !== undefined) result.critical = critical;
