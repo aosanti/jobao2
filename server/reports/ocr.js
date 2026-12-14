@@ -211,6 +211,17 @@ const readLine = async (image, padding) => {
     return found?.text.trim() || '';
 };
 
+// Keeps the colourless pixels of a crop that are not lighter than `paper`: the number stays, while a coloured
+// arrow or frame drawn on the screenshot (and its soft shadow) turns white.
+const textOnly = async (image, paper) => {
+    const { data, info } = await sharp(image).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += info.channels) {
+        const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 50 || Math.min(r, g, b) > paper) data.fill(255, i, i + info.channels);
+    }
+    return sharp(data, { raw: info }).png().toBuffer();
+};
+
 // The "Critical" count of Prism Central's "Open Alerts Summary": a lone number at the far end of the row.
 // The count column is taken from the "Warning" row underneath, which is right-aligned with it.
 const readCritical = async (image) => {
@@ -232,17 +243,21 @@ const readCritical = async (image) => {
     const h = height * ky;
     const left = Math.max(0, Math.round(count.x0 * kx - h * 1.5));
     const top = Math.max(0, Math.round((label.y0 + label.y1) / 2 * ky - h * 0.6));
-    const cell = await sharp(source).extract({
+    const cropped = await sharp(source).extract({
         left, top,
         width: Math.min(size.width - left, Math.round((count.x1 - count.x0) * kx + h * 2)),
         height: Math.min(size.height - top, Math.round(h * 1.2))
     }).png().toBuffer();
-
+    // A lone digit is not read the same way at every brightness and margin: several are tried, and the values
+    // that are found must all agree.
     const readings = [];
-    for (const padding of [0, 4, 10]) {
-        // A lone zero is read as "o" or a ring.
-        const text = (await readLine(cell, padding)).normalize('NFKC').replace(/[oO。]/g, '0');
-        readings.push(/^\d{1,5}$/.test(text) ? { critical: text } : {});
+    for (const paper of [205, 235, 255]) {
+        const cell = await textOnly(cropped, paper);
+        for (const padding of [0, 4, 10]) {
+            // A lone zero is read as "o" or a ring.
+            const text = (await readLine(cell, padding)).normalize('NFKC').replace(/[oO。]/g, '0');
+            readings.push(/^\d{1,5}$/.test(text) ? { critical: text } : {});
+        }
     }
     return agree(readings).critical;
 };
