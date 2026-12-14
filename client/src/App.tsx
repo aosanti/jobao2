@@ -30,7 +30,7 @@ import {
   CalendarDays,
   Check
 } from 'lucide-react';
-import WeeklyReport from './WeeklyReport';
+import WeeklyReport, { today } from './WeeklyReport';
 import BackupCheck from './BackupCheck';
 import PrismVpc from './PrismVpc';
 import './App.css';
@@ -160,7 +160,7 @@ const Dashboard = () => {
 
   const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
   const doneKey = 'jobao2-done-' + (user?.username || '');
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = today();
   const [doneMap, setDoneMap] = useState<Record<string, string>>(() => {
     try { return JSON.parse(localStorage.getItem(doneKey) || '{}'); } catch { return {}; }
   });

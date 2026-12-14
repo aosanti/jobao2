@@ -390,7 +390,7 @@ const PrismVpc = () => {
       </div>
 
       <div className="add-contact">
-        <h2>สร้าง Folder วันที่ {formatDate(day, false, '-')}</h2>
+        <h2>สร้าง Folder วัน-เดือน-ปี</h2>
         <p className="report-note">
           สร้างใน {FOLDER_PATH}\ปี พ.ศ.\ (เลือก Folder ปี {formatDate(day, true).slice(-4)} ครั้งแรก เบราว์เซอร์จะจำไว้)
         </p>
@@ -400,7 +400,7 @@ const PrismVpc = () => {
         </p>
         <div className="report-actions">
           <button type="button" className="add-btn" onClick={() => createFolder(false)}>
-            <FolderOpen size={16} /> สร้าง Folder วันนี้
+            <FolderOpen size={16} /> สร้าง Folder {formatDate(day, false, '-')}
           </button>
           <button type="button" className="add-btn" onClick={() => createFolder(true)}>
             <FolderOpen size={16} /> เลือก Folder ปีใหม่
