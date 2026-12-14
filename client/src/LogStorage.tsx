@@ -70,9 +70,8 @@ const analyse = (names: string, pattern: RegExp, expected: number) => {
   return { first: show(first), last: show(last), total: days.length, missing, list };
 };
 
-const summaryOf = (check: Check, path: string, names: string, date: string) => [
+const summaryOf = (check: Check, names: string, date: string) => [
   `สรุปการตรวจเช็ค ${check.name} จาก Firewall จากรูปที่ ${check.figure}`,
-  `- แสดง Path ที่จัดเก็บ : ${path.trim() || EMPTY}`,
   ...check.groups.map(group => {
     const result = analyse(names, group.pattern, toDay(date) - group.lastDay);
     if (!result) return `- ตรวจสอบ จัดเก็บ file ${group.label} วันเริ่มต้น: ${EMPTY} - วันสิ้นสุด ${EMPTY} รวมทั้งหมด: ${EMPTY} วัน`;
@@ -89,7 +88,6 @@ const LogStorage = () => {
   const day = date || today();
   const [editedHeadline, setEditedHeadline] = useState<string | undefined>();
   const headline = editedHeadline ?? headlineOf(day);
-  const [paths, setPaths] = useState<Record<string, string>>({});
   const [names, setNames] = useState<Record<string, string>>({});
   const [edited, setEdited] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, Image>>({});
@@ -104,7 +102,7 @@ const LogStorage = () => {
   // Each check is two parts of the document: the picture, then its summary.
   const parts = CHECKS.flatMap(check => [
     { key: check.key, check, picture: true, text: check.title },
-    { key: `${check.key}Summary`, check, picture: false, text: summaryOf(check, paths[check.key] || '', names[check.key] || '', day) }
+    { key: `${check.key}Summary`, check, picture: false, text: summaryOf(check, names[check.key] || '', day) }
   ]);
   const textOf = (part: typeof parts[number]) => edited[part.key] ?? part.text;
   const note = (key: string, message: string) => setStatus(current => ({ ...current, [key]: message }));
@@ -127,7 +125,6 @@ const LogStorage = () => {
       if (version !== imageVersion.current[key]) return;
       setImage(key, { file: jpeg, url: URL.createObjectURL(jpeg) });
       // What was read from the previous picture must not end up in this report.
-      setPaths(current => ({ ...current, [key]: '' }));
       setNames(current => ({ ...current, [key]: '' }));
       note(key, 'กำลังอ่านรายชื่อไฟล์จากรูป... (ประมาณ 20-30 วินาที)');
       const form = new FormData();
@@ -137,7 +134,6 @@ const LogStorage = () => {
       if (version !== imageVersion.current[key]) return;
       const files: string = res.data.files || '';
       // Keep anything the user typed while the picture was being read.
-      setPaths(current => ({ ...current, [key]: current[key] || res.data.path || '' }));
       setNames(current => ({ ...current, [key]: current[key] || files }));
       const count = files ? files.split('\n').length : 0;
       // The status bar of WinSCP tells how many files there are: a name that was not read would look like a missing day.
@@ -307,10 +303,6 @@ const LogStorage = () => {
               </div>
               <p className="report-note">{check.caption}</p>
               {status[check.key] && <p className="report-note">{status[check.key]}</p>}
-              <div className="input-field">
-                <label>Path ที่จัดเก็บ</label>
-                <input type="text" value={paths[check.key] || ''} onChange={e => setPaths({ ...paths, [check.key]: e.target.value })} />
-              </div>
               <div className="input-field">
                 <label>รายชื่อไฟล์ (บรรทัดละ 1 ไฟล์ เช่น {check.example}) — อ่านจากรูป หรือคัดลอกรายชื่อทั้งหมดมาวาง</label>
                 <textarea rows={8} value={names[check.key] || ''} onChange={e => setNames({ ...names, [check.key]: e.target.value })} />
