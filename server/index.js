@@ -8,6 +8,7 @@ const { v4: uuidv4 } = require('uuid');
 const jwt = require('jsonwebtoken');
 const multer = require('multer');
 const bcrypt = require('bcryptjs');
+const settings = require('./settings');
 
 const app = express();
 const PORT = 5000;
@@ -56,7 +57,8 @@ const readData = () => {
     const parsed = JSON.parse(data || '{}');
     return {
         users: parsed.users || [],
-        files: parsed.files || []
+        files: parsed.files || [],
+        settings: settings.withDefaults(parsed.settings)
     };
 };
 
@@ -132,7 +134,7 @@ app.post('/api/login', async (req, res) => {
                 username: user.username, 
                 role: user.role,
                 canUpload: user.canUpload !== undefined ? user.canUpload : true 
-            }, SECRET_KEY, { expiresIn: '1h' });
+            }, SECRET_KEY, { expiresIn: data.settings.sessionMinutes * 60 });
             return res.json({ 
                 success: true, 
                 token, 
@@ -170,6 +172,31 @@ const isAdmin = (req, res, next) => {
     if (req.user.role !== 'admin') return res.status(403).json({ message: 'Admin access required' });
     next();
 };
+
+// System settings (Admin only)
+app.get('/api/settings', authenticateToken, isAdmin, (req, res) => {
+    res.json({ ...readData().settings, serverTime: new Date().toISOString() });
+});
+
+app.put('/api/settings', authenticateToken, isAdmin, (req, res) => {
+    const result = settings.validate(req.body || {});
+    if (!result.settings) return res.status(400).json({ message: result.message });
+    const data = readData();
+    data.settings = result.settings;
+    writeData(data);
+    res.json(data.settings);
+});
+
+app.post('/api/settings/ntp-test', authenticateToken, isAdmin, async (req, res) => {
+    const host = req.body?.ntpServer;
+    const result = settings.validate({ sessionMinutes: settings.MIN_MINUTES, ntpServer: host });
+    if (!host || !result.settings) return res.status(400).json({ message: 'กรุณาใส่ชื่อ NTP server ให้ถูกต้อง' });
+    try {
+        res.json(await settings.queryNtp(host));
+    } catch (error) {
+        res.status(502).json({ message: error.code === 'ENOTFOUND' ? 'ไม่พบชื่อ NTP server นี้' : error.message });
+    }
+});
 
 // Review access log reports (docx / pdf)
 app.use('/api/reports', authenticateToken, require('./reports'));

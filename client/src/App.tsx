@@ -33,9 +33,19 @@ import {
 import WeeklyReport, { today } from './WeeklyReport';
 import BackupCheck from './BackupCheck';
 import PrismVpc from './PrismVpc';
+import AdminSettings from './AdminSettings';
 import './App.css';
 
 const API_URL = '/api';
+
+// The times written in a login token, or null when it cannot be read.
+const tokenClaims = (token: string | null): { iat: number; exp: number } | null => {
+  try {
+    return JSON.parse(atob(token!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+  } catch {
+    return null;
+  }
+};
 
 // --- Auth Context ---
 const AuthContext = createContext<any>(null);
@@ -58,6 +68,9 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const res = await axios.post(`${API_URL}/login`, { username, password });
       if (res.data.success) {
         localStorage.setItem('sftp_token', res.data.token);
+        // Counted on this PC's clock, so a wrong clock does not end the session early or late.
+        const claims = tokenClaims(res.data.token);
+        if (claims) localStorage.setItem('sftp_expires', String(Date.now() + (claims.exp - claims.iat) * 1000));
         localStorage.setItem('sftp_user', JSON.stringify(res.data.user));
         setUser(res.data.user);
         return { success: true };
@@ -70,8 +83,36 @@ const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const logout = () => {
     localStorage.removeItem('sftp_token');
     localStorage.removeItem('sftp_user');
+    localStorage.removeItem('sftp_expires');
     setUser(null);
   };
+
+  // Back to the login page when the time set by the administrator is over.
+  useEffect(() => {
+    if (!user) return;
+    const expired = () => {
+      logout();
+      alert('หมดเวลาอยู่ในระบบ กรุณาเข้าสู่ระบบใหม่');
+    };
+    const claims = tokenClaims(localStorage.getItem('sftp_token'));
+    const end = Number(localStorage.getItem('sftp_expires')) || (claims ? claims.exp * 1000 : 0);
+    const timer = end ? window.setTimeout(expired, Math.max(0, end - Date.now())) : undefined;
+    // The server has the last word: it rejects an expired token.
+    let done = false;
+    const interceptor = axios.interceptors.response.use(undefined, async (error) => {
+      const data = error.response?.data;
+      const message = data instanceof Blob ? await data.text() : data?.message;
+      if (!done && error.response?.status === 403 && String(message).includes('Invalid or expired token')) {
+        done = true;
+        expired();
+      }
+      return Promise.reject(error);
+    });
+    return () => {
+      window.clearTimeout(timer);
+      axios.interceptors.response.eject(interceptor);
+    };
+  }, [user]);
 
   return (
     <AuthContext.Provider value={{ user, login, logout, loading }}>
@@ -557,7 +598,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
               }}
               style={showAdminPanel ? { background: '#eff6ff', borderColor: '#2563eb', color: '#2563eb' } : {}}
             >
-              <Users size={18} /> {showAdminPanel ? 'ดูไฟล์' : 'จัดการ User'}
+              <Users size={18} /> {showAdminPanel ? 'ดูไฟล์' : 'จัดการ User / ตั้งค่า'}
             </button>
           )}
           <button className="logout-btn" onClick={() => setShowPasswordModal(true)}>
@@ -605,6 +646,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
 
       {showAdminPanel ? (
         <div className="admin-section">
+          <AdminSettings />
           <div className="add-contact">
             <h2><UserPlus size={18} /> สร้างผู้ใช้งานใหม่</h2>
             <form onSubmit={handleCreateUser} className="form-grid">
