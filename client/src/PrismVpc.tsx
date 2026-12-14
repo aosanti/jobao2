@@ -49,7 +49,7 @@ const buildItems = (date: string, values: Values): Item[] => {
         { name: 'memory', label: 'Cluster Memory Usage (%)' },
         { name: 'cpu', label: 'Cluster CPU Usage (%)' }
       ],
-      ocr: { kind: 'dashboard', map: { cpu: 'cpu', memory: 'memory' } }
+      ocr: { kind: 'dashboard', map: { critical: 'critical', cpu: 'cpu', memory: 'memory' } }
     },
     {
       key: 'dashboardSummary', label: 'สรุปรูปที่ 1',

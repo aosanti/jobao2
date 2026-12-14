@@ -197,6 +197,56 @@ const readClock = async (image) => {
     return agree(readings);
 };
 
+// Reads one short piece of text, skipping the text detector (it misses a lone digit).
+const readLine = async (image, padding) => {
+    const { recognition } = await getEngine();
+    const { data, info } = await sharp(image)
+        .extend({ top: padding, bottom: padding, left: padding, right: padding, background: '#ffffff' })
+        .png().toBuffer()
+        .then(padded => sharp(padded).resize({ height: 48 }).toColourspace('srgb').ensureAlpha().raw()
+            .toBuffer({ resolveWithObject: true }));
+    const raw = { data, width: info.width, height: info.height };
+    const box = [[0, 0], [info.width, 0], [info.width, info.height], [0, info.height]];
+    const [found] = await recognition.run([{ image: { resize: async () => raw }, box }]);
+    return found?.text.trim() || '';
+};
+
+// The "Critical" count of Prism Central's "Open Alerts Summary": a lone number at the far end of the row.
+// The count column is taken from the "Warning" row underneath, which is right-aligned with it.
+const readCritical = async (image) => {
+    const source = await sharp(image).flatten({ background: '#ffffff' }).png().toBuffer();
+    const size = await sharp(source).metadata();
+    const lines = await readBoxes(source, WIDTHS[0]);
+    const label = findAll(lines, /^\W*Critical$/)[0];
+    if (!label) return undefined;
+    const height = label.y1 - label.y0;
+    const count = findAll(lines, COUNT)
+        .filter(c => c.x0 > label.x1 && c.y0 > label.y1 && c.y0 - label.y1 < height * 4)
+        .sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0)[0];
+    if (!count) return undefined;
+
+    // The detector stretches the picture to multiples of 32 and reports its boxes in that stretched picture.
+    const to32 = value => Math.ceil(value / 32) * 32;
+    const kx = size.width / to32(WIDTHS[0]);
+    const ky = size.height / to32(Math.round(size.height * WIDTHS[0] / size.width));
+    const h = height * ky;
+    const left = Math.max(0, Math.round(count.x0 * kx - h * 1.5));
+    const top = Math.max(0, Math.round((label.y0 + label.y1) / 2 * ky - h * 0.6));
+    const cell = await sharp(source).extract({
+        left, top,
+        width: Math.min(size.width - left, Math.round((count.x1 - count.x0) * kx + h * 2)),
+        height: Math.min(size.height - top, Math.round(h * 1.2))
+    }).png().toBuffer();
+
+    const readings = [];
+    for (const padding of [0, 4, 10]) {
+        // A lone zero is read as "o" or a ring.
+        const text = (await readLine(cell, padding)).normalize('NFKC').replace(/[oO。]/g, '0');
+        readings.push(/^\d{1,5}$/.test(text) ? { critical: text } : {});
+    }
+    return agree(readings).critical;
+};
+
 // Keeps a value only when every reading that found it agrees.
 const agree = (readings) => {
     const result = {};
@@ -213,7 +263,13 @@ const readValues = async (image, kind) => {
     for (const width of WIDTHS) {
         readings.push(parsers[kind](await readBoxes(image, width), width * 0.3));
     }
-    return agree(readings);
+    const result = agree(readings);
+    if (kind === 'dashboard') {
+        const critical = await readCritical(image);
+        if (critical !== undefined) result.critical = critical;
+        else delete result.critical;
+    }
+    return result;
 };
 
 module.exports = {
