@@ -334,6 +334,23 @@ const PrismVpc = () => {
       alert('กรุณาเลือกวันที่');
       return;
     }
+    // The document is saved in today's folder on the user's PC. The folder is asked for first: the browser only
+    // allows that right after the click.
+    const now = today();
+    const fileName = `${FILE_NAME}_${formatDate(now, false, '-')}.${format}`;
+    let folder: any = null;
+    let path = '';
+    let folderError = 'ยังไม่ได้เลือก Folder';
+    try {
+      const year = await yearFolder(formatDate(now, true).slice(-4), false);
+      if (year) {
+        folder = await year.getDirectoryHandle(formatDate(now, false, '-'), { create: true });
+        path = `${year.name}\\${folder.name}`;
+      }
+    } catch (error: any) {
+      folderError = error?.message || String(error);
+    }
+
     const texts = items.map((_, i) => textOf(i).trim());
     const warnings = [
       items.flatMap((item, i) => (item.caption && !images[i] ? [figureOf(i)] : [])).join(', ') && `ยังไม่ได้แนบรูปที่ ${items.flatMap((item, i) => (item.caption && !images[i] ? [figureOf(i)] : [])).join(', ')}`,
@@ -361,7 +378,18 @@ const PrismVpc = () => {
     setCreating(format);
     try {
       const res = await axios.post(`${API_URL}/weekly/${format}`, form, { headers: authHeaders(), responseType: 'blob' });
-      downloadBlob(res.data, `${FILE_NAME}.${format}`);
+      if (folder) {
+        try {
+          await writeFile(folder, fileName, res.data);
+          alert(`บันทึกแล้ว: ...\\${ROOT_NAME}\\${path}\\${fileName}`);
+          return;
+        } catch (error: any) {
+          folderError = error?.message || String(error);
+        }
+      }
+      // The document is not lost when the folder cannot be written.
+      downloadBlob(res.data, fileName);
+      alert(`บันทึกลง Folder ไม่ได้ (${folderError})\nดาวน์โหลด ${fileName} ไว้ที่ Folder Downloads แทน`);
     } catch (error: any) {
       alert(`สร้างเอกสารไม่สำเร็จ: ${await errorMessage(error)}`);
     } finally {
@@ -498,6 +526,10 @@ const PrismVpc = () => {
         </div>
       ))}
 
+      <p className="report-note">
+        ไฟล์ {FILE_NAME}_{formatDate(today(), false, '-')} จะบันทึกที่ {FOLDER_PATH}\{formatDate(today(), true).slice(-4)}\{formatDate(today(), false, '-')} (ไฟล์ชื่อเดิมจะถูกแทนที่)
+        ครั้งแรกให้เลือก Folder ปี พ.ศ. แล้วกดอนุญาตให้แก้ไข
+      </p>
       <div className="report-actions">
         <button type="button" className="add-btn" disabled={!!creating} onClick={() => createDocument('docx')}>
           <Download size={16} /> {creating === 'docx' ? 'กำลังสร้าง...' : 'ดาวน์โหลด DOCX'}
