@@ -209,7 +209,48 @@ const parseFileSize = (lines, limit) => {
     return { fileSize: String(Number(gb.toFixed(2))) };
 };
 
-const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize, userid: parseUserId };
+// A file list of the log server (WinSCP): the folder shown above it and the names of the daily log files.
+const THREAT_FILE = /PA\s*([12])\s*-\s*(\d{4})[\s_.-]*threat[\s_.-]*(20\d{2})[\s_.-]*(\d{2})[\s_.-]*(\d{2})/;
+const TRAFFIC_FILE = /(?<!\d)(20\d{2})\s*-\s*(\d{2})\s*-\s*(\d{2})\s*[._]?\s*traffic[\s._]*log(\s*\.?\s*gz)?/;
+const SERVER_PATH = /(?<![\w.:/])\/[\w.-]+(?:\/[\w.-]+)+\/?/;
+
+// WinSCP does not write the whole path as text. It is put together from the window title ("syslog – 10.8.8.100 –
+// WinSCP") and the folder tree: going up from that folder, each parent is the nearest name further to the left.
+const treePath = (lines) => {
+    const folder = findAll(lines, /^\W*([\w.+-]+)\s*[-–—]\s*\d{1,3}(?:\.\d{1,3}){3}\s*[-–—]\s*WinSCP/)[0]?.match[1];
+    if (!folder) return undefined;
+    const names = findAll(lines, /^.*$/)
+        .map(found => ({ ...found, name: found.match[0].trim().split(/\s+/).pop() }))
+        .sort((a, b) => a.y0 - b.y0);
+    // The tree is below the toolbars, at the left edge of the window.
+    const root = names.find(n => /root/i.test(n.name));
+    if (!root) return undefined;
+    const limit = root.x0 + (root.y1 - root.y0) * 20;
+    const tree = names.filter(n => n.y0 > root.y0 && n.x0 < limit);
+    let current = tree.find(n => n.name.toLowerCase() === folder.toLowerCase());
+    if (!current) return undefined;
+    const parts = [current.name];
+    for (const parent of tree.filter(n => n.y0 < current.y0).reverse()) {
+        if (parent.x0 < current.x0 - (current.y1 - current.y0) * 0.5) {
+            parts.unshift(parent.name);
+            current = parent;
+        }
+    }
+    return `/${parts.join('/')}`;
+};
+
+const parseLogList = (lines) => {
+    const threat = findAll(lines, THREAT_FILE).map(({ match: [, unit, model, year, month, day] }) =>
+        `PA${unit}-${model}_threat_${year}_${month}_${day}_last_calendar_day.csv.gz`);
+    const traffic = findAll(lines, TRAFFIC_FILE).map(({ match: [, year, month, day, gz] }) =>
+        `${year}-${month}-${day}.traffic.log${gz ? '.gz' : ''}`);
+    const path = findAll(lines, SERVER_PATH).map(found => found.match[0]).sort((a, b) => b.length - a.length)[0];
+    // "0 B of 3.57 GB in 0 of 183" at the bottom: how many files the folder has.
+    const total = findAll(lines, /\bin\s*[\d,]+\s*of\s*([\d,]+)/)[0]?.match[1].replace(/,/g, '');
+    return { path: path || treePath(lines), total, files: [...threat, ...traffic].join('\n') };
+};
+
+const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize, userid: parseUserId, loglist: parseLogList };
 
 // The taskbar clock is in the bottom right corner of a full screenshot: "16:38".
 const CLOCK = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/;
@@ -463,6 +504,14 @@ const readValues = async (image, kind) => {
     for (const width of WIDTHS) {
         readings.push(parsers[kind](await readBoxes(image, width), width * 0.3));
     }
+    // A long list is rarely read completely at one width: a name found at either width counts.
+    if (kind === 'loglist') {
+        return {
+            path: readings.map(r => r.path).filter(Boolean).sort((a, b) => b.length - a.length)[0],
+            total: agree(readings.map(r => (r.total ? { total: r.total } : {}))).total,
+            files: [...new Set(readings.flatMap(r => r.files.split('\n')).filter(Boolean))].sort().join('\n')
+        };
+    }
     const result = agree(readings);
     if (kind === 'firewall') {
         const gauge = await readRiskGauge(image);
@@ -480,5 +529,5 @@ const readValues = async (image, kind) => {
 
 module.exports = {
     readValues, kinds: [...Object.keys(parsers), 'clock'],
-    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseUserId, parseClock, agree
+    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseUserId, parseLogList, parseClock, agree
 };

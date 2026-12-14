@@ -246,6 +246,48 @@ try {
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Firewall daily folder', 16) }
 '@
 
+# Creates <Buddhist year>\<dd-MM-yyyy> under the folder of the log server check, then opens it. Change $root here if
+# the folder moves.
+$fwLog = Join-Path $dir 'firewall-log-folder.ps1'
+Set-Content -LiteralPath $fwLog -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\ISO-271001\Paloalto\Check-FW-to-Log-Server-10.8.8.100'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    # A wrong or missing drive must not silently create a new folder tree
+    if (-not (Test-Path -LiteralPath $root)) { throw "Folder not found: $root" }
+    $now = Get-Date
+    $folder = [IO.Path]::Combine($root, "$($now.Year + 543)", ('{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year))
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Firewall log folder', 16) }
+'@
+
+# Opens WinSCP for the log server: the Desktop shortcut of that name when there is one, otherwise WinSCP itself
+# (which uses the saved site of that name, or asks for the password). No password is kept here.
+$winscp = Join-Path $dir 'winscp-logserver.ps1'
+Set-Content -LiteralPath $winscp -Encoding UTF8 -Value @'
+$server = 'santi@10.8.8.100'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    $ErrorActionPreference = 'Stop'
+    $desktops = [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('CommonDesktopDirectory')
+    $link = Get-ChildItem -LiteralPath ($desktops | Where-Object { $_ }) -Filter '*.lnk' -ErrorAction SilentlyContinue |
+        Where-Object { $_.BaseName -like "*$server*" } | Select-Object -First 1
+    if ($link) { Start-Process -FilePath $link.FullName; return }
+    $exe = @(
+        (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WinSCP.exe' -ErrorAction SilentlyContinue).'(default)',
+        "${env:ProgramFiles(x86)}\WinSCP\WinSCP.exe",
+        "$env:ProgramFiles\WinSCP\WinSCP.exe",
+        "$env:LOCALAPPDATA\Programs\WinSCP\WinSCP.exe"
+    ) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if ($exe) { Start-Process -FilePath $exe -ArgumentList $server }
+    else { $null = $shell.Popup('WinSCP was not found on this PC.', 0, 'WinSCP', 48) }
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'WinSCP', 16) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -264,6 +306,8 @@ Register-Link 'HKCU:\Software\Classes\nutanixfirefox' $firefox '-WindowStyle Hid
 Register-Link 'HKCU:\Software\Classes\protectionfolder' $protection '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\prismfolder' $prism '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\fwdailyfolder' $fwDaily '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\fwlogfolder' $fwLog '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\winscpfwlog' $winscp '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'
