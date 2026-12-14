@@ -211,6 +211,31 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [allowedUsers, setAllowedUsers] = useState<string[]>([]);
   const [showAdminPanel, setShowAdminPanel] = useState(false);
+
+  // The pages are only state, so each one is recorded in the browser history: the browser's Back and Forward
+  // buttons then move between them instead of leaving the site.
+  const historyStarted = React.useRef(false);
+  useEffect(() => {
+    const page = { view: activeView, admin: showAdminPanel };
+    const current = window.history.state?.jobaoPage;
+    const state = { ...window.history.state, jobaoPage: page };
+    if (!historyStarted.current) {
+      historyStarted.current = true;
+      window.history.replaceState(state, '');
+    } else if (current?.view !== page.view || current?.admin !== page.admin) {
+      window.history.pushState(state, '');
+    }
+  }, [activeView, showAdminPanel]);
+  useEffect(() => {
+    const restore = (event: PopStateEvent) => {
+      const page = event.state?.jobaoPage;
+      if (!page) return;
+      setActiveView(page.view);
+      setShowAdminPanel(page.admin && user?.role === 'admin');
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [user]);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newRole, setNewRole] = useState('user');
