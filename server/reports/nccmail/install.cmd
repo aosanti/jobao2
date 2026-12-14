@@ -152,6 +152,31 @@ try {
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Protection-Status folder', 16) }
 '@
 
+# Creates <Buddhist year>\<dd-MM-yyyy> under Daily_Nutanix-PC_LogUserAccess and the four empty CSV files of the
+# Prism Central review, then opens the folder. Change $root here if the folder moves.
+$prism = Join-Path $dir 'prism-folder.ps1'
+Set-Content -LiteralPath $prism -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\ISO-271001\Nutanix\Daily_Nutanix-PC_LogUserAccess'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    # A wrong or missing drive must not silently create a new folder tree
+    if (-not (Test-Path -LiteralPath $root)) { throw "Folder not found: $root" }
+    $now = Get-Date
+    $date = '{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year
+    $folder = [IO.Path]::Combine($root, "$($now.Year + 543)", $date)
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+
+    # A file that is already there is never replaced
+    foreach ($name in 'Alerts', 'Events-log', 'Events-User-Access-log', 'Audit-log') {
+        $file = Join-Path $folder "${name}_$date.csv"
+        if (-not (Test-Path -LiteralPath $file)) { [IO.File]::Create($file).Dispose() }
+    }
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Nutanix Prism folder', 16) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -167,6 +192,7 @@ Register-Link 'HKCU:\Software\Classes\cactiroot' $cactiRoot '-WindowStyle Hidden
 Register-Link 'HKCU:\Software\Classes\paloroot' $paloRoot '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\nutanixfirefox' $firefox '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\protectionfolder' $protection '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\prismfolder' $prism '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'

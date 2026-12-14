@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Download, FolderOpen, Save, X } from 'lucide-react';
-import { authHeaders, downloadBlob, drawImage, errorMessage, formatDate, loadImage, today } from './WeeklyReport';
+import { authHeaders, downloadBlob, downloadInstaller, drawImage, errorMessage, formatDate, loadImage, today } from './WeeklyReport';
 
 const API_URL = '/api/reports';
 const ROOT_NAME = 'Daily_Nutanix-PC_LogUserAccess';
@@ -392,15 +392,21 @@ const PrismVpc = () => {
       <div className="add-contact">
         <h2>สร้าง Folder วัน-เดือน-ปี</h2>
         <p className="report-note">
-          สร้างใน {FOLDER_PATH}\ปี พ.ศ.\ (เลือก Folder ปี {formatDate(day, true).slice(-4)} ครั้งแรก เบราว์เซอร์จะจำไว้)
+          กดปุ่มสร้าง Folder แล้วจะได้ {FOLDER_PATH}\{formatDate(today(), true).slice(-4)}\{formatDate(today(), false, '-')} ในเครื่อง PC ที่เปิดเว็บนี้ (ใช้วันที่ปัจจุบันเสมอ)
         </p>
         <p className="report-note">
-          พร้อมสร้างไฟล์ CSV เปล่า: {csvNames(day).join(' , ')} (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
-          และเมื่อแนบรูป จะแปลงเป็น JPG บันทึกลง Folder นี้ให้อัตโนมัติ (รูปชื่อเดิมจะถูกแทนที่)
+          พร้อมสร้างไฟล์ CSV เปล่า: {csvNames(today()).join(' , ')} (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
+        </p>
+        <p className="report-note">
+          ครั้งแรกของแต่ละเครื่อง (หรือหลังมีการอัปเดต) ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก ถ้ากดแล้วไม่มีอะไรเกิดขึ้น แสดงว่ายังไม่ได้ติดตั้ง
         </p>
         <div className="report-actions">
-          <button type="button" className="add-btn" onClick={() => createFolder(false)}>
-            <FolderOpen size={16} /> สร้าง Folder {formatDate(day, false, '-')}
+          {/* A web page cannot create a folder by itself: the installer registers the "prismfolder:" link. */}
+          <button type="button" className="add-btn" onClick={() => { window.location.href = 'prismfolder:open'; }}>
+            <FolderOpen size={16} /> สร้าง Folder {formatDate(today(), false, '-')}
+          </button>
+          <button type="button" className="add-btn" onClick={downloadInstaller}>
+            <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
           </button>
           <button type="button" className="add-btn" onClick={() => createFolder(true)}>
             <FolderOpen size={16} /> เลือก Folder ปีใหม่
@@ -410,7 +416,7 @@ const PrismVpc = () => {
           </button>
         </div>
         {folderInfo && <p className="report-note">Folder ที่ใช้อยู่: ...\{ROOT_NAME}\{folderInfo}</p>}
-        <p className="report-note">ครั้งแรกเบราว์เซอร์จะถามสิทธิ์แก้ไข Folder ให้กดอนุญาต (ใช้ได้กับ Chrome และ Edge)</p>
+        <p className="report-note">การบันทึกรูปลง Folder: กด "บันทึกรูปลง Folder" แล้วเลือก Folder ปี พ.ศ. และกดอนุญาตให้แก้ไข (ใช้ได้กับ Chrome และ Edge) หลังจากนั้นรูปที่แนบจะบันทึกเป็น JPG ให้อัตโนมัติ</p>
       </div>
 
       {items.map((item, index) => (
