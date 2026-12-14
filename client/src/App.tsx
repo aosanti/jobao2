@@ -199,9 +199,9 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'workflow' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'firewallUserId' | 'logStorage' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'workflow' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'primeraBackup' | 'prismVpc' | 'firewallUserId' | 'logStorage' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
 
-  const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc","firewallUserId","logStorage"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
+  const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc","primeraBackup"],"daily":["prismVpc","firewallUserId","logStorage"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
   const doneKey = 'jobao2-done-' + (user?.username || '');
   const todayKey = today();
   const [doneMap, setDoneMap] = useState<Record<string, string>>(() => {
@@ -221,6 +221,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
     { title: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', tasks: [
       { id: 'backupCheckDoc', view: 'backupCheckDoc', label: 'เอกสารตรวจเช็ค-Cohesity-NetBackup' },
       { id: 'nutanixProtectionDoc', view: 'nutanixProtectionDoc', label: 'เอกสารตรวจเช็ค-Nutanix Dataprotection' },
+      { id: 'primeraBackup', view: 'primeraBackup', label: 'บันทึกการสำรองข้อมูล HPC-Primera-Storage ประจำวัน' },
     ] },
     { title: 'รายวัน', tasks: [
       { id: 'prismVpc', view: 'prismVpc', label: 'Nutanix Prism Central Virtual Private Cloud' },
@@ -545,7 +546,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', nutanixProtectionDoc: 'เอกสารตรวจเช็ค-Nutanix Dataprotection', prismVpc: 'Nutanix Prism Central Virtual Private Cloud', firewallUserId: 'เช็คสถานะประจำวัน Firewall และ USER-ID', logStorage: 'ตรวจเช็คสถานะจัดเก็บ Traffice,Threat Log ประจำวัน', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', nutanixProtectionDoc: 'เอกสารตรวจเช็ค-Nutanix Dataprotection', primeraBackup: 'บันทึกการสำรองข้อมูล HPC-Primera-Storage ประจำวัน', prismVpc: 'Nutanix Prism Central Virtual Private Cloud', firewallUserId: 'เช็คสถานะประจำวัน Firewall และ USER-ID', logStorage: 'ตรวจเช็คสถานะจัดเก็บ Traffice,Threat Log ประจำวัน', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
@@ -569,6 +570,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
                 backupStatus: 'workflow',
                 backupCheckDoc: 'backupStatus',
                 nutanixProtectionDoc: 'backupStatus',
+                primeraBackup: 'backupStatus',
                 accessLog: 'workflow',
                 daily: 'accessLog',
                 prismVpc: 'daily',
@@ -581,7 +583,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
                 weeklyConfig: 'nutanixReview',
                 cactiConfig: 'cactiReview',
                 firewallConfig: 'firewallReview'
-              } as const)[activeView as 'workflow' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'firewallUserId' | 'logStorage' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
+              } as const)[activeView as 'workflow' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'primeraBackup' | 'prismVpc' | 'firewallUserId' | 'logStorage' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
             >
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
             </button>
@@ -881,7 +883,28 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
               {doneTick('nutanixProtectionDoc')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
+
+            <button
+              type="button"
+              className={`management-card management-card-button${doneClass('primeraBackup')}`}
+              onClick={() => setActiveView('primeraBackup')}
+            >
+              <span className="management-icon backup-icon"><Database size={24} /></span>
+              <span className="management-card-content">
+                <strong>บันทึกการสำรองข้อมูล HPC-Primera-Storage ประจำวัน</strong>
+                <span>บันทึกผลการสำรองข้อมูลของ HPC-Primera-Storage ประจำวัน</span>
+              </span>
+              {doneTick('primeraBackup')}
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
           </div>
+        </main>
+      ) : activeView === 'primeraBackup' ? (
+        <main className="home-page">
+          <section className="work-summary">
+            <h3>บันทึกการสำรองข้อมูล HPC-Primera-Storage ประจำวัน</h3>
+            <p>ยังไม่ได้กำหนดรายการบันทึกของหน้านี้</p>
+          </section>
         </main>
       ) : activeView === 'nutanixProtectionDoc' ? (
         <BackupCheck kind="nutanix" key="nutanix-protection" />
