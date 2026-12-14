@@ -408,9 +408,6 @@ const PrismVpc = () => {
           <button type="button" className="add-btn" onClick={downloadInstaller}>
             <Download size={16} /> ดาวน์โหลดตัวติดตั้ง
           </button>
-          <button type="button" className="add-btn" onClick={() => createFolder(true)}>
-            <FolderOpen size={16} /> เลือก Folder ปีใหม่
-          </button>
           <button type="button" className="add-btn" onClick={saveAllImages}>
             <Save size={16} /> บันทึกรูปลง Folder
           </button>
