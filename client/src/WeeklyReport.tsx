@@ -490,6 +490,9 @@ const NccMailPanel = () => {
         Alerts_log, Audit_log, Events-LogSystem_log, Events-User_Access_log (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ)
       </p>
       <div className="report-actions">
+        <button type="button" className="add-btn" onClick={() => { window.location.href = 'nccroot:open'; }}>
+          <FolderOpen size={16} /> เปิด Folder {formatDate(today(), true).slice(-4)}
+        </button>
         <button type="button" className="add-btn" onClick={() => { window.location.href = 'nccmail:run'; }}>
           <Play size={16} /> Run NccMail.ps1
         </button>

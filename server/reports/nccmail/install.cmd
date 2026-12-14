@@ -60,6 +60,24 @@ try {
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'NccMail', 16) }
 '@
 
+# Opens this year's folder (Buddhist year) of the ReviewLog destination written in NccMail.ps1. The year folder is
+# made when it is not there yet.
+$yearOpen = Join-Path $dir 'open-year.ps1'
+Set-Content -LiteralPath $yearOpen -Encoding UTF8 -Value @'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $PSScriptRoot 'NccMail.ps1'), [ref]$null, [ref]$null)
+    $root = ($ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq 'Root' }).DefaultValue.Value
+    # A wrong or missing drive must not silently create a new folder tree
+    if (-not (Test-Path -LiteralPath $root)) { throw "Folder not found: $root" }
+    $folder = [IO.Path]::Combine($root, "$((Get-Date).Year + 543)")
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'NccMail', 16) }
+'@
+
 # Creates today's Cacti review folder (Buddhist year) and opens it. Change $root here if the folder moves.
 $cacti = Join-Path $dir 'cacti-folder.ps1'
 Set-Content -LiteralPath $cacti -Encoding UTF8 -Value @'
@@ -238,6 +256,7 @@ function Register-Link($key, $file, $options) {
 }
 Register-Link 'HKCU:\Software\Classes\nccmail' $run ''
 Register-Link 'HKCU:\Software\Classes\nccfolder' $open '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\nccroot' $yearOpen '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactifolder' $cacti '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\cactiroot' $cactiRoot '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\paloroot' $paloRoot '-WindowStyle Hidden'
