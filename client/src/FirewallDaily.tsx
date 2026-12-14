@@ -264,6 +264,7 @@ const FirewallDaily = () => {
         <p className="report-note">
           พร้อมสร้างไฟล์ CSV เปล่า (ไฟล์ที่มีอยู่แล้วจะไม่ถูกเขียนทับ): {csvNames(today()).join(' , ')}
         </p>
+        <p className="report-note">และไฟล์ Command.txt (คำสั่ง filter สำหรับตรวจ User-ID และ system log)</p>
         <p className="report-note">
           ครั้งแรกของแต่ละเครื่อง (หรือหลังมีการอัปเดต) ให้ดาวน์โหลดตัวติดตั้งแล้วดับเบิลคลิก ถ้ากดแล้วไม่มีอะไรเกิดขึ้น แสดงว่ายังไม่ได้ติดตั้ง
         </p>

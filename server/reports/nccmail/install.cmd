@@ -200,6 +200,29 @@ try {
         $file = Join-Path $folder "${name}_$date.csv"
         if (-not (Test-Path -LiteralPath $file)) { [IO.File]::Create($file).Dispose() }
     }
+
+    # The log filters used during the check
+    $command = Join-Path $folder 'Command.txt'
+    if (-not (Test-Path -LiteralPath $command)) {
+        Set-Content -LiteralPath $command -Encoding UTF8 -Value @(
+            "(user.src neq '')",
+            "",
+            "Monitor user User-ID",
+            "core firewall (vsys1)",
+            "vdi firewall (vsys2)",
+            "wifi firewall (vsys5)",
+            "",
+            "command: ( description contains 'logged' )",
+            "",
+            "-------------------------------------",
+            "ตรวจเช็ค system log",
+            "( severity eq 'critical' )",
+            "",
+            "( severity eq 'high' )",
+            "",
+            "( severity eq 'medium' )"
+        )
+    }
     Start-Process explorer.exe -ArgumentList "`"$folder`""
 }
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'Firewall daily folder', 16) }
