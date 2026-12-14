@@ -197,9 +197,9 @@ const Dashboard = () => {
   const [files, setFiles] = useState<any[]>([]);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeView, setActiveView] = useState<'home' | 'workflow' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
+  const [activeView, setActiveView] = useState<'home' | 'workflow' | 'transfer' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'firewallUserId' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'weeklyConfig' | 'cactiReview' | 'cactiConfig' | 'firewallReview' | 'firewallConfig'>('home');
 
-  const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
+  const DONE_TREE: Record<string, string[]> = {"workflow":["accessLog","backupStatus"],"accessLog":["daily","weekly"],"backupStatus":["backupCheckDoc","nutanixProtectionDoc"],"daily":["prismVpc","firewallUserId"],"weekly":["nutanixReview","cactiReview","firewallReview"],"nutanixReview":["weeklyConfig"],"cactiReview":["cactiConfig"],"firewallReview":["firewallConfig"]};
   const doneKey = 'jobao2-done-' + (user?.username || '');
   const todayKey = today();
   const [doneMap, setDoneMap] = useState<Record<string, string>>(() => {
@@ -222,6 +222,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
     ] },
     { title: 'รายวัน', tasks: [
       { id: 'prismVpc', view: 'prismVpc', label: 'Nutanix Prism Central Virtual Private Cloud' },
+      { id: 'firewallUserId', view: 'firewallUserId', label: 'เช็คสถานะประจำวัน Firewall และ USER-ID' },
     ] },
     { title: 'รายสัปดาห์', tasks: [
       { id: 'weeklyConfig', view: 'weeklyConfig', label: 'Nutanix-Review log' },
@@ -541,7 +542,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
       <header>
         <div>
           <h1 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', nutanixProtectionDoc: 'เอกสารตรวจเช็ค-Nutanix Dataprotection', prismVpc: 'Nutanix Prism Central Virtual Private Cloud', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
+            <FileText color="#2563eb" /> {showAdminPanel ? 'จัดการผู้ใช้งาน' : { home: 'Work Management', transfer: 'Transfer file', backupStatus: 'ตรวจเช็คสถานะการสำรองข้อมูลประจำวัน', backupCheckDoc: 'เอกสารตรวจเช็ค-Cohesity-NetBackup', nutanixProtectionDoc: 'เอกสารตรวจเช็ค-Nutanix Dataprotection', prismVpc: 'Nutanix Prism Central Virtual Private Cloud', firewallUserId: 'เช็คสถานะประจำวัน Firewall และ USER-ID', accessLog: 'Review access log', daily: 'ประจำวัน', weekly: 'ประจำสัปดาห์', nutanixReview: 'Nutanix-Review log', weeklyConfig: 'กำหนดค่า-Nutanix-Review log', cactiReview: 'Cacti-Review log', cactiConfig: 'กำหนดค่า-Cacti-Review log', firewallReview: 'Firewall/IPS-Review log', firewallConfig: 'กำหนดค่า-Firewall/IPS-Review log' }[activeView]}
           </h1>
           <p style={{ color: '#64748b' }}>ยินดีต้อนรับ, <strong>{user.username}</strong> ({user.role})</p>
         </div>
@@ -568,6 +569,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
                 accessLog: 'workflow',
                 daily: 'accessLog',
                 prismVpc: 'daily',
+                firewallUserId: 'daily',
                 weekly: 'accessLog',
                 nutanixReview: 'weekly',
                 cactiReview: 'weekly',
@@ -575,7 +577,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
                 weeklyConfig: 'nutanixReview',
                 cactiConfig: 'cactiReview',
                 firewallConfig: 'firewallReview'
-              } as const)[activeView as 'workflow' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
+              } as const)[activeView as 'workflow' | 'backupStatus' | 'backupCheckDoc' | 'nutanixProtectionDoc' | 'prismVpc' | 'firewallUserId' | 'accessLog' | 'daily' | 'weekly' | 'nutanixReview' | 'cactiReview' | 'firewallReview' | 'weeklyConfig' | 'cactiConfig' | 'firewallConfig'])}
             >
               <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }} /> ย้อนกลับ
             </button>
@@ -928,10 +930,30 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
               {doneTick('prismVpc')}
               <span className="management-card-action"><ArrowRight size={20} /></span>
             </button>
+            <button
+              type="button"
+              className={`management-card management-card-button${doneClass('firewallUserId')}`}
+              onClick={() => setActiveView('firewallUserId')}
+            >
+              <span className="management-icon access-log-icon"><Shield size={24} /></span>
+              <span className="management-card-content">
+                <strong>เช็คสถานะประจำวัน Firewall และ USER-ID</strong>
+                <span>ตรวจสอบสถานะ Firewall และ USER-ID ประจำวัน</span>
+              </span>
+              {doneTick('firewallUserId')}
+              <span className="management-card-action"><ArrowRight size={20} /></span>
+            </button>
           </div>
         </main>
       ) : activeView === 'prismVpc' ? (
         <PrismVpc />
+      ) : activeView === 'firewallUserId' ? (
+        <main className="home-page">
+          <section className="work-summary">
+            <h3>เช็คสถานะประจำวัน Firewall และ USER-ID</h3>
+            <p>ยังไม่ได้กำหนดรายการตรวจสอบของหน้านี้</p>
+          </section>
+        </main>
       ) : activeView === 'weekly' ? (
         <main className="home-page">
           <div className="management-grid">
