@@ -331,6 +331,122 @@ const readRiskColor = async (image) => {
     return ink && red / ink > 0.3 ? 'red' : 'normal';
 };
 
+// Red or crimson: a hue close to pure red, leaning towards purple rather than orange.
+const isRed = ([r, g, b]) => {
+    if (r < g || r < b || r - Math.min(g, b) <= 40) return false;
+    const hue = 60 * (g - b) / (r - Math.min(g, b));
+    return hue <= 12 && hue >= -40;
+};
+
+// The "ACC Risk Factor" widget: a small pale number above a bar that runs from green to red. The text detector
+// misses such a number, so it is located by the bar and read on its own.
+const readRiskGauge = async (image) => {
+    const source = await sharp(image).flatten({ background: '#ffffff' }).png().toBuffer();
+    const size = await sharp(source).metadata();
+    const width = WIDTHS[1];
+    const label = findAll(await readBoxes(source, width), /Risk\s*Factor/)[0];
+    if (!label) return {};
+    // The detector stretches the picture to multiples of 32 and reports its boxes in that stretched picture.
+    const to32 = value => Math.ceil(value / 32) * 32;
+    const kx = size.width / to32(width);
+    const ky = size.height / to32(Math.round(size.height * width / size.width));
+    const h = Math.max(8, Math.round((label.y1 - label.y0) * ky));
+    const left = Math.max(0, Math.round(label.x0 * kx));
+    const top = Math.min(size.height - 1, Math.round(label.y1 * ky));
+    const { data, info } = await sharp(source).extract({
+        left, top,
+        width: Math.min(size.width - left, Math.round(size.width * 0.45)),
+        height: Math.min(size.height - top, h * 10)
+    }).toColourspace('srgb').removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const pixel = (x, y) => {
+        const i = (y * info.width + x) * info.channels;
+        return [data[i], data[i + 1], data[i + 2]];
+    };
+    // The middle of the bar, where one colour turns into another, is rather grey.
+    const coloured = ([r, g, b]) => Math.max(r, g, b) - Math.min(r, g, b) > 40;
+
+    // The bar: the first row with a long coloured run (the marker on it may leave a small gap).
+    let bar = null;
+    for (let y = 0; y < info.height && !bar; y++) {
+        let start = -1;
+        let end = -1;
+        for (let x = 0; x <= info.width; x++) {
+            if (x < info.width && coloured(pixel(x, y))) {
+                if (start < 0 || x - end > h * 2) start = x;
+                end = x;
+                if (end - start > h * 5) bar = { y, start };
+                if (bar) bar.end = end;
+            } else if (bar && x - end > h * 2) {
+                break;
+            }
+        }
+    }
+    if (!bar) return {};
+
+    // The number: the first band of ink above the bar that is tall enough to be a digit.
+    const ink = (x, y) => {
+        const p = pixel(x, y);
+        return Math.min(...p) < 200 || coloured(p);
+    };
+    const from = Math.max(0, bar.start - h);
+    const to = Math.min(info.width - 1, bar.end + h);
+    let band = null;
+    let first = -1;
+    for (let y = 0; y <= bar.y && !band; y++) {
+        let found = false;
+        for (let x = from; x <= to && y < bar.y && !found; x++) found = ink(x, y);
+        if (found && first < 0) first = y;
+        if (!found && first >= 0) {
+            if (y - first >= h * 0.5) band = { y0: first, y1: y };
+            first = -1;
+        }
+    }
+    if (!band) return {};
+    let x0 = to;
+    let x1 = from;
+    const sum = [0, 0, 0];
+    let colouredInk = 0;
+    for (let y = band.y0; y < band.y1; y++) {
+        for (let x = from; x <= to; x++) {
+            if (!ink(x, y)) continue;
+            x0 = Math.min(x0, x);
+            x1 = Math.max(x1, x);
+            const p = pixel(x, y);
+            if (!coloured(p)) continue;
+            colouredInk++;
+            p.forEach((value, i) => { sum[i] += value; });
+        }
+    }
+    // The number has the colour of its place on the bar. The hue tells red from orange, however pale the thin
+    // strokes of a small digit are.
+    const riskColor = colouredInk && isRed(sum.map(value => value / colouredInk)) ? 'red' : 'normal';
+
+    const margin = Math.round(h * 0.25);
+    const crop = await sharp(source).extract({
+        left: Math.max(0, left + x0 - margin),
+        top: Math.max(0, top + band.y0 - margin),
+        width: Math.min(size.width - Math.max(0, left + x0 - margin), x1 - x0 + 1 + margin * 2),
+        height: Math.min(size.height - Math.max(0, top + band.y0 - margin), band.y1 - band.y0 + margin * 2)
+    }).png().toBuffer();
+    const big = sharp(crop).resize({ height: 96, kernel: 'lanczos3' });
+    const variants = await Promise.all([
+        big.clone().png().toBuffer(),
+        big.clone().greyscale().normalise().png().toBuffer(),
+        big.clone().greyscale().normalise().linear(1.6, -100).png().toBuffer()
+    ]);
+    const readings = [];
+    for (const variant of variants) {
+        for (const padding of [4, 12, 24]) {
+            const value = (await readLine(variant, padding)).normalize('NFKC').replace(/\s/g, '').replace(',', '.').replace(/[oO]/g, '0');
+            if (/^[0-5](\.\d)?$/.test(value)) readings.push(value);
+        }
+    }
+    // Most of the readings must give the same value.
+    const best = [...new Set(readings)].map(value => [value, readings.filter(r => r === value).length])
+        .sort((a, b) => b[1] - a[1])[0];
+    return { risk: best && best[1] >= 3 && best[1] / readings.length >= 0.7 ? best[0] : undefined, riskColor };
+};
+
 // Keeps a value only when every reading that found it agrees.
 const agree = (readings) => {
     const result = {};
@@ -348,7 +464,12 @@ const readValues = async (image, kind) => {
         readings.push(parsers[kind](await readBoxes(image, width), width * 0.3));
     }
     const result = agree(readings);
-    if (kind === 'firewall' && result.risk !== undefined) result.riskColor = await readRiskColor(image);
+    if (kind === 'firewall') {
+        const gauge = await readRiskGauge(image);
+        if (gauge.risk !== undefined) result.risk = gauge.risk;
+        if (gauge.riskColor) result.riskColor = gauge.riskColor;
+        else if (result.risk !== undefined) result.riskColor = await readRiskColor(image);
+    }
     if (kind === 'dashboard') {
         const critical = await readCritical(image);
         if (critical !== undefined) result.critical = critical;
