@@ -288,6 +288,43 @@ try {
 catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'WinSCP', 16) }
 '@
 
+# Creates <Buddhist year>\HPE-Primera-Stroage\<Buddhist year>\<dd-MM-yyyy> under the HPC backup checklist folder and
+# opens it. Change $root here if the folder moves.
+$primera = Join-Path $dir 'primera-folder.ps1'
+Set-Content -LiteralPath $primera -Encoding UTF8 -Value @'
+$root = 'E:\DATA-Server_ AO\Work-JobsCMU\Server-Info\HPC\BackupHPC-Checklist'
+$ErrorActionPreference = 'Stop'
+$shell = New-Object -ComObject WScript.Shell
+try {
+    # A wrong or missing drive must not silently create a new folder tree
+    if (-not (Test-Path -LiteralPath $root)) { throw "Folder not found: $root" }
+    $now = Get-Date
+    $year = "$($now.Year + 543)"
+    $date = '{0:00}-{1:00}-{2}' -f $now.Day, $now.Month, $now.Year
+    $folder = [IO.Path]::Combine($root, $year, 'HPE-Primera-Stroage', $year, $date)
+    New-Item -ItemType Directory -Path $folder -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $folder)) { throw "Could not create $folder" }
+    Start-Process explorer.exe -ArgumentList "`"$folder`""
+}
+catch { $null = $shell.Popup("ERROR: $($_.Exception.Message)", 0, 'HPE Primera folder', 16) }
+'@
+
+# Opens the HPE Primera & 3PAR login page in Google Chrome
+$primeraChrome = Join-Path $dir 'primera-chrome.ps1'
+Set-Content -LiteralPath $primeraChrome -Encoding UTF8 -Value @'
+$url = 'https://10.90.7.217:8443/#/login'
+$shell = New-Object -ComObject WScript.Shell
+$exe = @(
+    (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe' -ErrorAction SilentlyContinue).'(default)',
+    (Get-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\chrome.exe' -ErrorAction SilentlyContinue).'(default)',
+    "$env:ProgramFiles\Google\Chrome\Application\chrome.exe",
+    "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe",
+    "$env:LOCALAPPDATA\Google\Chrome\Application\chrome.exe"
+) | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+if ($exe) { Start-Process -FilePath $exe -ArgumentList $url }
+else { $null = $shell.Popup('Google Chrome was not found on this PC.', 0, 'HPE Primera', 48) }
+'@
+
 # Nothing from a link is put on the command line
 $exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 function Register-Link($key, $file, $options) {
@@ -308,6 +345,8 @@ Register-Link 'HKCU:\Software\Classes\prismfolder' $prism '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\fwdailyfolder' $fwDaily '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\fwlogfolder' $fwLog '-WindowStyle Hidden'
 Register-Link 'HKCU:\Software\Classes\winscpfwlog' $winscp '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\primerafolder' $primera '-WindowStyle Hidden'
+Register-Link 'HKCU:\Software\Classes\primerachrome' $primeraChrome '-WindowStyle Hidden'
 
 Write-Host "Installed in $dir" -ForegroundColor Green
 Write-Host 'Go back to the web page and press Run.'

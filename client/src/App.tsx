@@ -900,12 +900,7 @@ const WORK_GROUPS: { title: string; tasks: { id: string; view: typeof activeView
           </div>
         </main>
       ) : activeView === 'primeraBackup' ? (
-        <main className="home-page">
-          <section className="work-summary">
-            <h3>บันทึกการสำรองข้อมูล HPC-Primera-Storage ประจำวัน</h3>
-            <p>ยังไม่ได้กำหนดรายการบันทึกของหน้านี้</p>
-          </section>
-        </main>
+        <BackupCheck kind="primera" key="primera" />
       ) : activeView === 'nutanixProtectionDoc' ? (
         <BackupCheck kind="nutanix" key="nutanix-protection" />
       ) : activeView === 'backupCheckDoc' ? (

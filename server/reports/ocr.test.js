@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
-const { parseDashboard, parseCluster, parseFirewall, parseFileSize, parseClock, agree } = require('./ocr');
+const { parseDashboard, parseCluster, parseFirewall, parseFileSize, parsePrimera, parseClock, agree } = require('./ocr');
 
 const word = (text, x0, x1, y0 = 10) => ({ text, bbox: { x0, y0, x1, y1: y0 + 10 } });
 // One piece of text per box, as PaddleOCR returns them.
@@ -93,4 +93,51 @@ test('reads the taskbar clock', () => {
 
 test('drops a value on which two readings disagree', () => {
     assert.deepEqual(agree([{ cpu: '47.35', memory: '38.78' }, { cpu: '47.05' }]), { memory: '38.78' });
+});
+
+test('reads the ID and the Task Detail lines of a Primera scheduled task', () => {
+    const lines = boxes(
+        word('ID', 20, 40, 100), word('15938', 120, 170, 100),
+        word('2026-12-18 03:00:00 +07 Created task.', 20, 300, 300),
+        word('2026-12-18 03:00:00 +07 Updated Executing "Snapshot3DSnapshotDa325_VV_SET1" as 1:26653', 20, 600, 320),
+        word('2026-12-18 03:00:01 +07 Completed scheduled task.', 20, 400, 340)
+    );
+
+    const { id, detail } = parsePrimera(lines, 600);
+    assert.equal(id, '15938');
+    assert.equal(detail, [
+            '2026-12-18 03:00:00 +07 Created task.',
+            '2026-12-18 03:00:00 +07 Updated Executing "Snapshot3DSnapshotDa325_VV_SET1" as 1:26653',
+            '2026-12-18 03:00:01 +07 Completed scheduled task.'
+    ].join('\n'));
+});
+
+test('numbers inside Task Detail lines are never taken as the ID', () => {
+    const lines = boxes(word('ID', 20, 40, 100), word('2026-12-18 03:00:01 +07 Completed scheduled task.', 20, 400, 100));
+
+    assert.equal(parsePrimera(lines, 600).id, undefined);
+});
+
+test('puts back the quotes around the task name that were read as other marks', () => {
+    const lines = boxes(word("2026-12-18 03:00:00 +07 Updated Executing *Snapshot3DSnapshotDa325_VV_SET1' as 1:26653", 20, 600, 100));
+
+    assert.equal(parsePrimera(lines, 600).detail,
+        '2026-12-18 03:00:00 +07 Updated Executing "Snapshot3DSnapshotDa325_VV_SET1" as 1:26653');
+});
+
+test('reads Start time and End time of the English console as Thai text', () => {
+    const lines = boxes(
+        word('Start time', 20, 90, 100), word('December 18, 2026, 3:00:00 AM', 200, 420, 100),
+        word('End time', 20, 80, 130), word('December18,2026,3:00:01AM', 200, 420, 130)
+    );
+    const { start, end } = parsePrimera(lines, 600);
+
+    assert.equal(start, '18 ธ.ค. 2569, 3 นาฬิกา 0 นาที 00 วินาที');
+    assert.equal(end, '18 ธ.ค. 2569, 3 นาฬิกา 0 นาที 01 วินาที');
+});
+
+test('Start time in the afternoon is written with the 24-hour clock', () => {
+    const lines = boxes(word('Start time', 20, 90, 100), word('January 5, 2027, 12:05:09 PM', 200, 420, 100));
+
+    assert.equal(parsePrimera(lines, 600).start, '5 ม.ค. 2570, 12 นาฬิกา 5 นาที 09 วินาที');
 });

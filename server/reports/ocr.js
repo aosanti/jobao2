@@ -250,7 +250,47 @@ const parseLogList = (lines) => {
     return { path: path || treePath(lines), total, files: [...threat, ...traffic].join('\n') };
 };
 
-const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize, userid: parseUserId, loglist: parseLogList };
+// HPE Primera & 3PAR "Scheduled Task": the ID of the General panel and the lines of Task Detail,
+// "2026-12-18 03:00:01 +07 Completed scheduled task." Start, End and the result are worked out from those lines.
+const TASK_LINE = /(20\d{2})\s*-\s*(\d{2})\s*-\s*(\d{2})\s*[ T]\s*(\d{1,2})\s*:\s*(\d{2})\s*:\s*(\d{2})(?:\s*([+-]\s*\d{2}(?::?\d{2})?))?\s*(.*)/;
+const TASK_ID = /(?<![\w.,:-])\d{3,9}(?![\w.,:%-])/;
+const within = (inner, outer) =>
+    inner.x0 >= outer.x0 - 1 && inner.x1 <= outer.x1 + 1 && inner.y0 >= outer.y0 - 1 && inner.y1 <= outer.y1 + 1;
+
+// The console in English shows "Start time  December 18, 2026, 3:00:00 AM"; the report writes it in Thai:
+// "18 ธ.ค. 2569, 3 นาฬิกา 0 นาที 00 วินาที". Spaces are sometimes lost in the reading ("December18,2026,3:00:00AM").
+const PANEL_TIME = /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s*(\d{1,2})\s*,?\s*(20\d{2})\s*,?\s*(\d{1,2})\s*:\s*(\d{2})\s*:\s*(\d{2})\s*([AP])\.?\s*M/i;
+const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const thaiPanelTime = ([, month, day, year, hour, minute, second, half]) => {
+    const hours = (Number(hour) % 12) + (half.toUpperCase() === 'P' ? 12 : 0);
+    return `${Number(day)} ${TH_MONTHS[EN_MONTHS.indexOf(month.toLowerCase())]} ${Number(year) + 543}, ${hours} นาฬิกา ${Number(minute)} นาที ${second} วินาที`;
+};
+
+const parsePrimera = (lines, limit) => {
+    const two = value => String(value).padStart(2, '0');
+    const rows = findAll(lines, TASK_LINE).sort((a, b) => a.y0 - b.y0).map(row => {
+        const [, year, month, day, hour, minute, second, zone, rest] = row.match;
+        const when = `${year}-${month}-${day} ${two(hour)}:${minute}:${second}${zone ? ` ${zone.replace(/\s+/g, '')}` : ''}`;
+        // The quotes around the task name are often read as * ' or `
+        const message = rest.trim().replace(/\bExecuting\s*[^\w\s]+\s*([\w.-]+)\W*\s+as\b/i, 'Executing "$1" as');
+        return { ...row, text: `${when} ${message}`.trim() };
+    });
+    // A number inside a Task Detail line ("as 1:26653") is not the ID
+    const id = nearest(lines, /(?<![\w])ID(?![\w])/, TASK_ID, limit, (label, value) => !rows.some(row => within(value, row)));
+    const panelTime = label => {
+        const found = nearest(lines, label, PANEL_TIME, limit);
+        return found ? thaiPanelTime(found) : undefined;
+    };
+    return {
+        id: id ? id[0] : undefined,
+        detail: rows.length ? rows.map(row => row.text).join('\n') : undefined,
+        start: panelTime(/Start\s*time/),
+        end: panelTime(/End\s*time/)
+    };
+};
+
+const parsers = { dashboard: parseDashboard, cluster: parseCluster, firewall: parseFirewall, filesize: parseFileSize, userid: parseUserId, loglist: parseLogList, primera: parsePrimera };
 
 // The taskbar clock is in the bottom right corner of a full screenshot: "16:38".
 const CLOCK = /(?<![\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)/;
@@ -512,6 +552,12 @@ const readValues = async (image, kind) => {
             files: [...new Set(readings.flatMap(r => r.files.split('\n')).filter(Boolean))].sort().join('\n')
         };
     }
+    // The Task Detail lines of the reading that found the most of them; the ID only when both widths agree.
+    if (kind === 'primera') {
+        const detail = readings.map(r => (r.detail ? r.detail.split('\n') : [])).sort((a, b) => b.length - a.length)[0];
+        const same = agree(readings.map(r => Object.fromEntries(['id', 'start', 'end'].filter(name => r[name]).map(name => [name, r[name]]))));
+        return { ...same, detail: detail.length ? detail.join('\n') : undefined };
+    }
     const result = agree(readings);
     if (kind === 'firewall') {
         const gauge = await readRiskGauge(image);
@@ -529,5 +575,5 @@ const readValues = async (image, kind) => {
 
 module.exports = {
     readValues, kinds: [...Object.keys(parsers), 'clock'],
-    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseUserId, parseLogList, parseClock, agree
+    parseDashboard, parseCluster, parseFirewall, parseFileSize, parseUserId, parseLogList, parsePrimera, parseClock, agree
 };
